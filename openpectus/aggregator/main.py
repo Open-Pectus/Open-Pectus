@@ -9,12 +9,14 @@ from openpectus.aggregator.aggregator_server import AggregatorServer
 from openpectus import sentry, __version__, build_number
 
 
-log_setup_colorlog(root_loglevel=logging.INFO)
-logger = logging.getLogger("openpectus.aggregator.aggregator")
-logger.setLevel(logging.INFO)
-logging.getLogger("openpectus.protocol.aggregator_dispatcher").setLevel(logging.INFO)
-logging.getLogger("openpectus.aggregator.routers.webpush").setLevel(logging.DEBUG)
-logging.getLogger("pylsp_jsonrpc.endpoint").setLevel(logging.ERROR)  # Noisy library not contributing useful information
+def setup_logging() -> logging.Logger:
+    log_setup_colorlog(root_loglevel=logging.INFO)
+    logger = logging.getLogger("openpectus.aggregator.aggregator")
+    logger.setLevel(logging.INFO)
+    logging.getLogger("openpectus.protocol.aggregator_dispatcher").setLevel(logging.INFO)
+    logging.getLogger("openpectus.aggregator.routers.webpush").setLevel(logging.DEBUG)
+    logging.getLogger("pylsp_jsonrpc.endpoint").setLevel(logging.ERROR)  # Noisy library not contributing useful information
+    return logger
 
 
 def get_arg_parser():
@@ -39,6 +41,8 @@ def get_arg_parser():
 
 
 def main():
+    logger = setup_logging()
+
     args = get_arg_parser().parse_args()
     title = "Open Pectus Aggregator"
     logger.info(f"Starting {title} v. {__version__}, build: {build_number}")
@@ -54,6 +58,15 @@ def main():
     sentry.init_aggregator(args.sentry_event_level)
     alembic_ini_file_path = os.path.join(os.path.dirname(__file__), "alembic.ini")
     alembic_config = Config(alembic_ini_file_path)
+
+    if args.database == ":memory:":
+        # this will require session sharing between alembic and the orm - should be possible but will take some work
+        raise NotImplementedError("Using in-memory database is not currently supported")
+    elif not os.path.exists(args.database):
+        logger.info(f"The specified database file: '{args.database}' does not exist. A new database will be created")
+    else:
+        logger.debug(f"Using existing database file  '{args.database}'")
+
     alembic_config.set_main_option("sqlalchemy.url", f"sqlite:///{args.database}")
     command.upgrade(alembic_config, "head")
 
