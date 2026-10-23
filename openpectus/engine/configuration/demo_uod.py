@@ -10,6 +10,7 @@ from openpectus.engine.uod_builder_api import (
     RegexNumber, RegexCategorical,
     HardwareLayerBase, Register, RegisterDirection  # special import required by custom hardware, DemoHardware
 )
+from openpectus.lang.exec.errors import CrashError
 from openpectus.lang.exec.tags import format_time_as_clock
 
 
@@ -97,6 +98,9 @@ def create() -> UnitOperationDefinitionBase:
         cmd.context.tags.get("Area").set_value_and_unit(as_decimal(number), number_unit, time())
         cmd.set_complete()
 
+    def crash_engine(cmd: UodCommand):
+        raise CrashError("Crashed intentionally by CrashEngine uod command")
+
     def get_plot_configuration() -> PlotConfiguration:
         return PlotConfiguration(
             color_regions=[
@@ -168,6 +172,7 @@ def create() -> UnitOperationDefinitionBase:
         .with_process_value_choice(tag_name="Reset", command_options={'Reset': 'Reset'})
         .with_process_value(tag_name="System State")
         .with_process_value(tag_name="CmdWithRegexArgs")
+        .with_command("CrashEngine", crash_engine, arg_parse_fn=None)
         .with_command_regex_arguments(
             name="CmdWithRegexArgs",
             arg_parse_regex=RegexNumber(units=['m2', 'dm2']),

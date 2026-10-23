@@ -7,6 +7,7 @@ import time
 from typing import Awaitable, Callable, Literal
 
 from openpectus.engine.engine_message_builder import EngineMessageBuilder
+from openpectus.lang.exec.errors import CrashError
 from openpectus.lang.exec.events import EventEmitter, EventListener, RunStateChange
 from openpectus.protocol.engine_dispatcher import EngineDispatcher
 import openpectus.protocol.engine_messages as EM
@@ -75,6 +76,7 @@ class EngineRunner(EventListener):
         self._timer = AsyncTimer(0.1, self._tick)
         self._first_steady_state = True
         self._loop = loop
+        self._crash_error: CrashError | None = None
 
         emitter.add_listener(self)
 
@@ -128,6 +130,9 @@ class EngineRunner(EventListener):
     def on_method_error(self, exception):
         msg = self._message_builder.create_wpn_method_error_msg()
         asyncio.run_coroutine_threadsafe(self._post_async(msg), self._loop)
+        if isinstance(exception, CrashError):
+            self._crash_error = exception
+            asyncio.run_coroutine_threadsafe(self.shutdown(), self._loop)
 
     def on_connection_status_change(self, status):
         msg = self._message_builder.create_wpn_network_error_msg()
@@ -144,6 +149,9 @@ class EngineRunner(EventListener):
             await asyncio.sleep(0.2)
         self._timer.stop()
         await self._timer._task
+
+        if self._crash_error is not None:
+            raise self._crash_error
 
     async def _connect_async(self):
         if self.state == "Stopped":

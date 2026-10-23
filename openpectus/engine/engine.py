@@ -18,7 +18,12 @@ from openpectus.lang.exec.base_unit import BaseUnitProvider
 from openpectus.lang.exec.clock import Clock, WallClock
 from openpectus.lang.exec.commands import CommandRequest
 from openpectus.lang.exec.errors import (
-    EngineError, EngineNotInitializedError, InterpretationError, InterpretationInternalError, MethodEditError
+    EngineError,
+    EngineNotInitializedError,
+    InterpretationError,
+    InterpretationInternalError,
+    MethodEditError,
+    CrashError
 )
 from openpectus.lang.exec.events import EventEmitter
 from openpectus.lang.exec.pinterpreter import PInterpreter, InterpreterContext, Tracking
@@ -291,6 +296,8 @@ class Engine(InterpreterContext):
                     if ie.user_message is not None:
                         frontend_logger.error(ie.user_message)
                     self.set_error_state(ie)
+                except CrashError as ce:
+                    return self.handle_crash(ce, "interpreter")
                 except Exception as ex:
                     logger.error("Unhandled interpretation error", exc_info=True)
                     frontend_logger.error("Method error")
@@ -304,6 +311,8 @@ class Engine(InterpreterContext):
             try:
                 assert self._command_manager is not None
                 self._command_manager.tick(tick_time, self._tick_number)
+            except CrashError as ce:
+                return self.handle_crash(ce, "command_manager")
             except Exception as ex:
                 self.set_error_state(ex)
 
@@ -312,6 +321,13 @@ class Engine(InterpreterContext):
 
             # write phase, error_state on HardwareLayerException
             self.write_process_image()
+
+    def handle_crash(self, ce: CrashError, source: str):
+        logger.error(f"CrashError detected, source: {source}")
+        frontend_logger.error("The engine has crashed")
+        self.set_error_state(ce)
+        time.sleep(2)
+        self.stop()
 
     def read_process_image(self):
         """ Read data from relevant hw registers into tags"""
@@ -442,6 +458,13 @@ class Engine(InterpreterContext):
         self._uod_listener.clear_changes()
 
     def set_error_state(self, exception: Exception):
+        if isinstance(exception, CrashError):
+            self._system_tags[SystemTagName.METHOD_STATUS].set_value(MethodStatusEnum.ERROR, self._tick_time)
+            self._last_error = exception
+            self._runstate_paused = True
+            self._emitter.emit_on_method_error(exception)
+            return
+
         logger.info("Engine Paused because of error")
         self._system_tags[SystemTagName.METHOD_STATUS].set_value(MethodStatusEnum.ERROR, self._tick_time)
         self._system_tags[SystemTagName.SYSTEM_STATE].set_value(SystemStateEnum.Paused, self._tick_time)
