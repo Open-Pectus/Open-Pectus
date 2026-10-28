@@ -359,6 +359,7 @@ class EngineRunner(EventListener):
 
     async def _on_connection_established(self):
         await self._post_async(self._message_builder.create_uod_info())
+        await self._post_async(self._message_builder.create_method_msg())
 
     async def _on_connected(self):
         logger.debug("on_connected")
