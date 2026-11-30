@@ -21,5 +21,5 @@ export class MethodEditorActions {
   static methodStateUpdatedOnBackend = createAction(source + 'Method State Updated On Backend', props<{ unitId: string }>());
   static methodRefreshRequested = createAction(source + 'Method Refresh Requested', props<{ unitId: string }>());
   static tagsChanged = createAction(source + 'Method Tags Changed', props<{ tags: string }>());
-  static persistedMethodSelected = createAction(source + 'Persisted Method Selected', props<{ content: string }>());
+  static persistedMethodSelected = createAction(source + 'Persisted Method Selected', props<{ content: string, tags: string }>());
 }

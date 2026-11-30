@@ -93,9 +93,11 @@ const reducer = createReducer(initialState,
   })),
   on(MethodEditorActions.tagsChanged, (state, {tags}) => produce(state, draft => {
     draft.method.tags = tags;
+    draft.isDirty = true;
   })),
-  on(MethodEditorActions.persistedMethodSelected, (state, {content}) => produce(state, draft => {
+  on(MethodEditorActions.persistedMethodSelected, (state, {content, tags}) => produce(state, draft => {
     draft.method.lines = content.split('\n').map(lineContent => ({id: crypto.randomUUID(), content: lineContent}));
+    draft.method.tags = tags;
     draft.isDirty = true;
   })),
 );

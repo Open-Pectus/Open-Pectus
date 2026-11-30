@@ -160,16 +160,19 @@ export class TableComponent<T> {
   }
 
   private filterData(data: T[] | undefined, filter: string) {
+    const splitFilter = filter.split(' ');
     return data?.filter(row => {
-      return this.columns()?.some(column => {
-        const value = row[column.key];
-        let stringValue = '';
-        if(column.isDate) {
-          stringValue = this.datePipe.transform(this.toDate(value)) ?? '';
-        } else if(typeof value === 'number' || typeof value === 'string' || Array.isArray(value)) {
-          stringValue = value.toString();
-        }
-        return stringValue.toUpperCase().includes(filter.toUpperCase());
+      return splitFilter.every(singleFilter => {
+        return this.columns()?.some(column => {
+          const value = row[column.key];
+          let stringValue = '';
+          if(column.isDate) {
+            stringValue = this.datePipe.transform(this.toDate(value)) ?? '';
+          } else if(typeof value === 'number' || typeof value === 'string' || Array.isArray(value)) {
+            stringValue = value.toString();
+          }
+          return stringValue.toUpperCase().includes(singleFilter.toUpperCase());
+        });
       });
     });
   }

@@ -28,7 +28,10 @@ import { LoadMethodDialogComponent } from './load-method-dialog.component';
               </button>
             </div>
           }
-          <input type="text" placeholder="method tags for saving..." [value]="tags()" #methodTags (input)="onTagsChanged(methodTags.value)">
+          <div class="flex gap-2 px-1 py-0.5 border-b-2 border-slate-300">
+            <span>Tags:</span>
+            <input class="w-full outline-none" type="text" [value]="tags()" #methodTags (input)="onTagsChanged(methodTags.value)">
+          </div>
           <app-monaco-editor class="block rounded-xs flex-1 pl-1" [editorSizeChange]="editorSizeChange"
                              [unitId]="unitId()" (editorIsReady)="onEditorReady($event)"
                              [dropFileEnabled]="isStopped()" [dropFileDisabledReason]="dropFileDisabledReason"
@@ -57,7 +60,7 @@ import { LoadMethodDialogComponent } from './load-method-dialog.component';
                   class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md"
                   [class.!bg-gray-200]="versionMismatch()">
             <span class="codicon codicon-git-stash-pop text-lg!"></span>
-            <span class="ml-2">Load method...</span>
+            <span class="ml-2">Load method</span>
           </button>
         </div>
       }
