@@ -34,12 +34,13 @@ UodDefinition = Mdl.UodDefinition
 
 
 class Method(Mdl.Method):
+    tags: str
     version: int
     last_author: str
 
     @staticmethod
     def empty() -> Method:
-        return Method(lines=Mdl.Method.empty().lines, version=0, last_author='')
+        return Method(lines=Mdl.Method.empty().lines, tags='', version=0, last_author='')
 
 
 class AggregatedErrorLogEntry(BaseModel):
@@ -221,6 +222,10 @@ class EngineData:
         self.hardware_str: str = hardware_str
         self.data_log_interval_seconds: float = data_log_interval_seconds
         self.queued_runlog: RunLog = RunLog.empty()
+
+    @property
+    def name(self) -> str:
+        return f"{self.computer_name} ({self.uod_name})"
 
     def __str__(self) -> str:
         return f'{self.__class__.__name__}(engine_id="{self.engine_id}", control_state={self.control_state})'

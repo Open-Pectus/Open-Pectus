@@ -3,12 +3,11 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
 import { map, mergeMap, of, switchMap, takeUntil } from 'rxjs';
-import { PersistedMethod, PersistedMethodService, ProcessUnitService, RecentRunsService } from '../../../api';
+import { PersistedMethodService, ProcessUnitService, RecentRunsService } from '../../../api';
 import { PubSubService } from '../../../shared/pub-sub.service';
 import { DetailsSelectors } from '../../ngrx/details.selectors';
 import { MethodEditorActions } from './method-editor.actions';
 import { MethodEditorSelectors } from './method-editor.selectors';
-import { formatISO } from 'date-fns';
 
 // noinspection JSUnusedGlobalSymbols
 @Injectable()
@@ -33,24 +32,24 @@ export class MethodEditorEffects {
     }),
   ));
 
-  savePersistedMethod = createEffect(() => this.actions.pipe(
-    ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
-    concatLatestFrom(() => [
-      this.store.select(DetailsSelectors.processUnit),
-      this.store.select(MethodEditorSelectors.method),
-      this.store.select(MethodEditorSelectors.tags)
-    ]),
-    switchMap(([_, unit, method, tags]) => {
-      if(unit === undefined) return of();
-      const persistedMethod: PersistedMethod = {
-        method_content: method.lines.map(line => line.content).join('\n'),
-        process_unit_name: unit.name,
-        save_timestamp: formatISO(new Date()),
-        tags: tags,
-      };
-      return this.persistedMethodService.savePersistedMethod({requestBody: persistedMethod, unitId: unit.id});
-    }),
-  ), {dispatch: false});
+  // savePersistedMethod = createEffect(() => this.actions.pipe(
+  //   ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
+  //   concatLatestFrom(() => [
+  //     this.store.select(DetailsSelectors.processUnit),
+  //     this.store.select(MethodEditorSelectors.method),
+  //     this.store.select(MethodEditorSelectors.tags)
+  //   ]),
+  //   switchMap(([_, unit, method, tags]) => {
+  //     if(unit === undefined) return of();
+  //     const persistedMethod: PersistedMethod = {
+  //       method_content: method.lines.map(line => line.content).join('\n'),
+  //       process_unit_name: unit.name,
+  //       save_timestamp: formatISO(new Date()),
+  //       tags: tags,
+  //     };
+  //     return this.persistedMethodService.savePersistedMethod({requestBody: persistedMethod, unitId: unit.id});
+  //   }),
+  // ), {dispatch: false});
 
   fetchContentWhenComponentInitializedForUnit = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.methodEditorComponentInitializedForUnit),

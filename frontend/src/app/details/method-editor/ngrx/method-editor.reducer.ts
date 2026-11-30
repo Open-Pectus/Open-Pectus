@@ -9,14 +9,12 @@ export interface MethodEditorState {
   versionMismatch: boolean;
   method: Method;
   methodState: MethodState;
-  tags: string;
 }
 
 const initialState: MethodEditorState = {
   isDirty: false,
   versionMismatch: false,
-  method: {lines: [], version: 0, last_author: ''},
-  tags: '',
+  method: {lines: [], tags: '', version: 0, last_author: ''},
   methodState: {
     started_line_ids: [],
     executed_line_ids: [],
@@ -94,7 +92,7 @@ const reducer = createReducer(initialState,
     draft.versionMismatch = false;
   })),
   on(MethodEditorActions.tagsChanged, (state, {tags}) => produce(state, draft => {
-    draft.tags = tags;
+    draft.method.tags = tags;
   }))
 );
 

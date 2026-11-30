@@ -71,6 +71,7 @@ export type InProgress = {
 
 export type Method = {
     lines: Array<MethodLine>;
+    tags: string;
     version: number;
     last_author: string;
 };
@@ -346,14 +347,6 @@ export type GetPcodeTmGrammarData = {
 };
 
 export type GetPcodeTmGrammarResponse = (unknown);
-
-export type SavePersistedMethodData = {
-    requestBody: PersistedMethod;
-    unitId: string;
-    xIdentity?: string;
-};
-
-export type SavePersistedMethodResponse = (unknown);
 
 export type GetPersistedMethodsData = {
     xIdentity?: string;

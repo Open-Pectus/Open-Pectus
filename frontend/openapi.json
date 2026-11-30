@@ -1738,66 +1738,6 @@
         }
       }
     },
-    "/api/persisted_methods/{unit_id}": {
-      "post": {
-        "tags": [
-          "persisted_method"
-        ],
-        "summary": "Save Persisted Method",
-        "operationId": "save_persisted_method",
-        "parameters": [
-          {
-            "name": "unit_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Unit Id"
-            }
-          },
-          {
-            "name": "x-identity",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PersistedMethod"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/persisted_methods": {
       "get": {
         "tags": [
@@ -2546,6 +2486,10 @@
             "type": "array",
             "title": "Lines"
           },
+          "tags": {
+            "type": "string",
+            "title": "Tags"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2558,6 +2502,7 @@
         "type": "object",
         "required": [
           "lines",
+          "tags",
           "version",
           "last_author"
         ],

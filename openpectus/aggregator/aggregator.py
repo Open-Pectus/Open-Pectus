@@ -10,7 +10,7 @@ import openpectus.protocol.aggregator_messages as AM
 import openpectus.protocol.engine_messages as EM
 import openpectus.protocol.messages as M
 from openpectus.aggregator.data import database
-from openpectus.aggregator.data.repository import RecentRunRepository, PlotLogRepository, RecentEngineRepository, WebPushRepository
+from openpectus.aggregator.data.repository import RecentRunRepository, PlotLogRepository, RecentEngineRepository, WebPushRepository, PersistedMethodRepository
 from openpectus.aggregator.exceptions import AggregatorCallerException, AggregatorInternalException
 from openpectus.aggregator.frontend_publisher import FrontendPublisher, PubSubTopic
 from openpectus.aggregator.models import Contributor, EngineData, NotificationScope
@@ -382,6 +382,19 @@ class FromFrontend:
                 self.publish_new_contributor_notification(engine_id, user)
             engine_data.contributors.add(user)
             asyncio.create_task(self.publisher.publish_method_changed(engine_id))
+
+            # store persisted method
+            with database.create_scope():
+                persisted_method_repo = PersistedMethodRepository(database.scoped_session())
+                persisted_method_model = Mdl.PersistedMethod(
+                    tags=new_method.tags,
+                    save_timestamp=datetime.now(UTC),
+                    method_content="\n".join([x.content for x in new_method.lines]),
+                    process_unit_name=engine_data.name,
+                    required_roles=engine_data.required_roles
+                )
+                persisted_method_repo.store_persisted_method(persisted_method_model)
+
         return new_method.version
 
     # async def save_persisted_method(self, persisted_method: PersistedMethod, user_roles: set[str]):

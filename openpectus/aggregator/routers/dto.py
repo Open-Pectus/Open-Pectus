@@ -335,6 +335,7 @@ class MethodLine(Dto):
 
 class Method(Dto):
     lines: list[MethodLine]
+    tags: str
     version: int
     last_author: str
 
@@ -344,12 +345,13 @@ class Method(Dto):
 
     @staticmethod
     def empty() -> Method:
-        return Method(lines=[], version=0, last_author='')
+        return Method(lines=[], tags='', version=0, last_author='')
 
     @staticmethod
     def from_model(method: Mdl.Method) -> Method:
         return Method(
             lines=[MethodLine(id=line.id, content=line.content) for line in method.lines],
+            tags=method.tags,
             version=method.version,
             last_author=method.last_author
         )
