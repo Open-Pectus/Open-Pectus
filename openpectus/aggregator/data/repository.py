@@ -145,6 +145,7 @@ class RecentRunRepository(RepositoryBase):
         recent_run.required_roles = list(engine_data.required_roles)
         recent_run.archive = archive
         recent_run.archive_filename = archive_filename
+        recent_run.method_tags = engine_data.method.tags
 
         method_and_state = RecentRunMethodAndState()
         method_and_state.run_id = run_id

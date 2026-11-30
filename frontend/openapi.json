@@ -3247,6 +3247,10 @@
             "title": "Contributors",
             "default": []
           },
+          "method_tags": {
+            "type": "string",
+            "title": "Method Tags"
+          },
           "engine_name": {
             "type": "string",
             "title": "Engine Name",
@@ -3268,6 +3272,7 @@
           "engine_hardware_str",
           "aggregator_computer_name",
           "aggregator_version",
+          "method_tags",
           "engine_name"
         ],
         "title": "RecentRun",

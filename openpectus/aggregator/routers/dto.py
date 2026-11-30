@@ -500,6 +500,7 @@ class RecentRun(Dto):
     aggregator_computer_name: str
     aggregator_version: str
     contributors: list[Contributor] = []
+    method_tags: str
 
     @computed_field
     @property

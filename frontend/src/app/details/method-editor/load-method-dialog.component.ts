@@ -32,13 +32,13 @@ export class LoadMethodDialogComponent {
       key: 'process_unit_name',
     },
     {
+      header: 'Tags',
+      key: 'tags',
+    },
+    {
       header: 'Save Date',
       key: 'save_timestamp',
       isDate: true,
-    },
-    {
-      header: 'Tags',
-      key: 'tags',
     },
   ] satisfies TableColumn<PersistedMethod>[];
 

@@ -137,6 +137,7 @@ class RecentRun(DBModel):
     method_and_state: Mapped[RecentRunMethodAndState] = relationship(back_populates="recent_run", cascade="all, delete-orphan")
     archive: Mapped[str | None] = mapped_column()
     archive_filename: Mapped[str | None] = mapped_column()
+    method_tags: Mapped[str] = mapped_column()
 
 
 class PersistedMethodState(BaseModel):

@@ -462,6 +462,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
       {
         engine_id: '2',
@@ -479,6 +480,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
       {
         engine_id: '3',
@@ -496,6 +498,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
       {
         engine_id: '4',
@@ -513,6 +516,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
     ]);
   }),
@@ -974,6 +978,7 @@ export const handlers = [
       uod_author_name: 'someone',
       uod_author_email: 'someone@example.com',
       uod_filename: 'some_uod_file',
+      method_tags: '',
     });
   }),
 
