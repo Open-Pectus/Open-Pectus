@@ -27,6 +27,7 @@ import { MethodEditorSelectors } from './ngrx/method-editor.selectors';
               </button>
             </div>
           }
+          <input type="text" placeholder="method tags for saving..." [value]="tags()" #methodTags (input)="onTagsChanged(methodTags.value)">
           <app-monaco-editor class="block rounded-xs flex-1 pl-1" [editorSizeChange]="editorSizeChange"
                              [unitId]="unitId()" (editorIsReady)="onEditorReady($event)"
                              [dropFileEnabled]="isStopped()" [dropFileDisabledReason]="dropFileDisabledReason"
@@ -67,6 +68,7 @@ export class MethodEditorComponent implements OnInit, OnDestroy {
   protected versionMismatch = this.store.selectSignal(MethodEditorSelectors.versionMismatch);
   protected method = this.store.selectSignal(MethodEditorSelectors.method);
   protected controlState = this.store.selectSignal(DetailsSelectors.controlState);
+  protected tags = this.store.selectSignal(MethodEditorSelectors.tags);
   private componentDestroyed = new Subject<void>();
 
   get dropFileDisabledReason() {
@@ -112,5 +114,9 @@ export class MethodEditorComponent implements OnInit, OnDestroy {
     const unitId = this.unitId();
     if(unitId === undefined) return;
     this.store.dispatch(MethodEditorActions.methodRefreshRequested({unitId}));
+  }
+
+  onTagsChanged(tags: string) {
+    this.store.dispatch(MethodEditorActions.tagsChanged({tags}));
   }
 }

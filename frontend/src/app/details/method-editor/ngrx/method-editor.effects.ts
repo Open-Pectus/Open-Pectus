@@ -1,13 +1,14 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
 import { map, mergeMap, of, switchMap, takeUntil } from 'rxjs';
-import { ProcessUnitService, RecentRunsService } from '../../../api';
+import { PersistedMethod, PersistedMethodService, ProcessUnitService, RecentRunsService } from '../../../api';
 import { PubSubService } from '../../../shared/pub-sub.service';
 import { DetailsSelectors } from '../../ngrx/details.selectors';
 import { MethodEditorActions } from './method-editor.actions';
 import { MethodEditorSelectors } from './method-editor.selectors';
+import { formatISO } from 'date-fns';
 
 // noinspection JSUnusedGlobalSymbols
 @Injectable()
@@ -15,21 +16,41 @@ export class MethodEditorEffects {
   private actions = inject(Actions);
   private store = inject(Store);
   private processUnitService = inject(ProcessUnitService);
+  private persistedMethodService = inject(PersistedMethodService);
   private recentRunsService = inject(RecentRunsService);
   private pubSubService = inject(PubSubService);
 
   saveMethodEditorModel = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
     concatLatestFrom(() => [
-      this.store.select(DetailsSelectors.processUnitId),
+      this.store.select(DetailsSelectors.processUnit),
       this.store.select(MethodEditorSelectors.method),
     ]),
-    switchMap(([_, unitId, method]) => {
-      if(unitId === undefined) return of();
-      return this.processUnitService.saveMethod({unitId, requestBody: method}).pipe(
+    switchMap(([_, unit, method]) => {
+      if(unit === undefined) return of();
+      return this.processUnitService.saveMethod({unitId: unit.id, requestBody: method}).pipe(
         map(response => MethodEditorActions.modelSaved({newVersion: response.version})));
     }),
   ));
+
+  savePersistedMethod = createEffect(() => this.actions.pipe(
+    ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
+    concatLatestFrom(() => [
+      this.store.select(DetailsSelectors.processUnit),
+      this.store.select(MethodEditorSelectors.method),
+      this.store.select(MethodEditorSelectors.tags)
+    ]),
+    switchMap(([_, unit, method, tags]) => {
+      if(unit === undefined) return of();
+      const persistedMethod: PersistedMethod = {
+        method_content: method.lines.map(line => line.content).join('\n'),
+        process_unit_name: unit.name,
+        save_timestamp: formatISO(new Date()),
+        tags: tags,
+      };
+      return this.persistedMethodService.savePersistedMethod({requestBody: persistedMethod, unitId: unit.id});
+    }),
+  ), {dispatch: false});
 
   fetchContentWhenComponentInitializedForUnit = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.methodEditorComponentInitializedForUnit),

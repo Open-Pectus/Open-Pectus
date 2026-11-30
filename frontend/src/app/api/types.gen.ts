@@ -106,6 +106,13 @@ export type NotOnline = {
     last_seen_date: string;
 };
 
+export type PersistedMethod = {
+    tags: string;
+    save_timestamp: string;
+    method_content: string;
+    process_unit_name: string;
+};
+
 export type PlotAxis = {
     label: string;
     process_value_names: Array<string>;
@@ -339,6 +346,20 @@ export type GetPcodeTmGrammarData = {
 };
 
 export type GetPcodeTmGrammarResponse = (unknown);
+
+export type SavePersistedMethodData = {
+    requestBody: PersistedMethod;
+    unitId: string;
+    xIdentity?: string;
+};
+
+export type SavePersistedMethodResponse = (unknown);
+
+export type GetPersistedMethodsData = {
+    xIdentity?: string;
+};
+
+export type GetPersistedMethodsResponse = (Array<PersistedMethod>);
 
 export type GetUnitData = {
     unitId: string;

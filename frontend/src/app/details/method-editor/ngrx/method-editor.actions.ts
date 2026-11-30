@@ -20,4 +20,5 @@ export class MethodEditorActions {
   static methodUpdatedOnBackend = createAction(source + 'Method Updated On Backend', props<{ unitId: string }>());
   static methodStateUpdatedOnBackend = createAction(source + 'Method State Updated On Backend', props<{ unitId: string }>());
   static methodRefreshRequested = createAction(source + 'Method Refresh Requested', props<{ unitId: string }>());
+  static tagsChanged = createAction(source + 'Method Tags Changed', props<{ tags: string }>());
 }

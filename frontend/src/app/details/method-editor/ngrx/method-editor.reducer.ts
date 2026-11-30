@@ -9,12 +9,14 @@ export interface MethodEditorState {
   versionMismatch: boolean;
   method: Method;
   methodState: MethodState;
+  tags: string;
 }
 
 const initialState: MethodEditorState = {
   isDirty: false,
   versionMismatch: false,
   method: {lines: [], version: 0, last_author: ''},
+  tags: '',
   methodState: {
     started_line_ids: [],
     executed_line_ids: [],
@@ -50,11 +52,11 @@ const reducer = createReducer(initialState,
     if(!UtilMethods.arrayEquals(draft.methodState.started_line_ids, methodAndState.state.started_line_ids)) {
       draft.methodState.started_line_ids = methodAndState.state.started_line_ids;
     }
-    if (!UtilMethods.arrayEquals(draft.methodState.locked_line_ids, methodAndState.state.locked_line_ids,)) {
-          draft.methodState.locked_line_ids = methodAndState.state.locked_line_ids;
+    if(!UtilMethods.arrayEquals(draft.methodState.locked_line_ids, methodAndState.state.locked_line_ids,)) {
+      draft.methodState.locked_line_ids = methodAndState.state.locked_line_ids;
     }
-    if (!UtilMethods.arrayEquals(draft.methodState.content_locked_line_ids, methodAndState.state.content_locked_line_ids,)) {
-      draft.methodState.content_locked_line_ids =methodAndState.state.content_locked_line_ids;
+    if(!UtilMethods.arrayEquals(draft.methodState.content_locked_line_ids, methodAndState.state.content_locked_line_ids,)) {
+      draft.methodState.content_locked_line_ids = methodAndState.state.content_locked_line_ids;
     }
 
     const idsToSync = [
@@ -77,20 +79,23 @@ const reducer = createReducer(initialState,
         oldLine.content = newLine.content;
       }
     });
-    })),
-    on(MethodEditorActions.modelSaved, (state, {newVersion}) => produce(state, draft => {
-      draft.isDirty = false;
-      draft.method.version = newVersion;
-    })),
-    on(MethodEditorActions.linesChanged, (state, {lines}) => produce(state, draft => {
-      draft.isDirty = true;
-      draft.method.lines = lines;
-    })),
-    on(MethodEditorActions.methodRefreshRequested, state => produce(state, draft => {
-      draft.method = initialState.method;
-      draft.isDirty = false;
-      draft.versionMismatch = false;
-    })),
+  })),
+  on(MethodEditorActions.modelSaved, (state, {newVersion}) => produce(state, draft => {
+    draft.isDirty = false;
+    draft.method.version = newVersion;
+  })),
+  on(MethodEditorActions.linesChanged, (state, {lines}) => produce(state, draft => {
+    draft.isDirty = true;
+    draft.method.lines = lines;
+  })),
+  on(MethodEditorActions.methodRefreshRequested, state => produce(state, draft => {
+    draft.method = initialState.method;
+    draft.isDirty = false;
+    draft.versionMismatch = false;
+  })),
+  on(MethodEditorActions.tagsChanged, (state, {tags}) => produce(state, draft => {
+    draft.tags = tags;
+  }))
 );
 
 export const methodEditorSlice = {name: 'methodEditor', reducer};

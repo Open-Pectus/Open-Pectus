@@ -7,6 +7,7 @@ import openpectus.aggregator.models as agg_mdl
 import webpush
 from openpectus import __version__
 from openpectus.aggregator.data.models import (
+    PersistedMethod,
     RecentEngine,
     ProcessValueType,
     RecentRunErrorLog, RecentRunMethodAndState, PersistedMethodState, RecentRun, PlotLogEntryValue,
@@ -44,7 +45,8 @@ class PlotLogRepository(RepositoryBase):
         tags_to_store: set[str] = set()
         tags_to_store.update([reading.tag_name for reading in engine_data.readings])
         tags_to_store.update([color_region.process_value_name for color_region in engine_data.plot_configuration.color_regions])
-        tags_to_store.update([process_value_name_to_annotate for process_value_name_to_annotate in engine_data.plot_configuration.process_value_names_to_annotate])
+        tags_to_store.update([process_value_name_to_annotate for process_value_name_to_annotate in
+                              engine_data.plot_configuration.process_value_names_to_annotate])
         for sub_plot in engine_data.plot_configuration.sub_plots:
             for axis in sub_plot.axes:
                 for process_value_name in axis.process_value_names:
@@ -147,7 +149,8 @@ class RecentRunRepository(RepositoryBase):
         method_and_state = RecentRunMethodAndState()
         method_and_state.run_id = run_id
         method_and_state.method = engine_data.method
-        method_and_state.state = PersistedMethodState.from_model(engine_data.method_state) # Defaults locked_line_ids and content_locked_line_ids to empty lists. This is okay since recent runs are read-only. 
+        method_and_state.state = PersistedMethodState.from_model(
+            engine_data.method_state)  # Defaults locked_line_ids and content_locked_line_ids to empty lists. This is okay since recent runs are read-only.
 
         plot_configuration = RecentRunPlotConfiguration()
         plot_configuration.run_id = run_id
@@ -278,3 +281,16 @@ class WebPushRepository(RepositoryBase):
     def delete_subscription(self, subscription: WebPushSubscription):
         self.db_session.delete(subscription)
         self.db_session.commit()
+
+
+class PersistedMethodRepository(RepositoryBase):
+    def store_persisted_method(self, persisted_method: agg_mdl.PersistedMethod):
+        data_model = PersistedMethod().from_model(persisted_method)
+        self.db_session.add(data_model)
+        self.db_session.commit()
+
+    def get_persisted_methods_list(self) -> Sequence[PersistedMethod]:
+        return self.db_session.scalars(select(PersistedMethod)).all()
+
+    # def get_persisted_method(self, id: str) -> PersistedMethod | None:
+    #     return self.db_session.scalar(select(PersistedMethod).where(PersistedMethod.id == id))

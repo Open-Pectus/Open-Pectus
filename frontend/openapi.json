@@ -1738,6 +1738,113 @@
         }
       }
     },
+    "/api/persisted_methods/{unit_id}": {
+      "post": {
+        "tags": [
+          "persisted_method"
+        ],
+        "summary": "Save Persisted Method",
+        "operationId": "save_persisted_method",
+        "parameters": [
+          {
+            "name": "unit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Unit Id"
+            }
+          },
+          {
+            "name": "x-identity",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersistedMethod"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persisted_methods": {
+      "get": {
+        "tags": [
+          "persisted_method"
+        ],
+        "summary": "Get Persisted Methods",
+        "operationId": "get_persisted_methods",
+        "parameters": [
+          {
+            "name": "x-identity",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersistedMethod"
+                  },
+                  "title": "Response Get Persisted Methods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lsp/pcode.language-configuration.json": {
       "get": {
         "tags": [
@@ -2594,6 +2701,35 @@
           "network_errors"
         ],
         "title": "NotificationTopic"
+      },
+      "PersistedMethod": {
+        "properties": {
+          "tags": {
+            "type": "string",
+            "title": "Tags"
+          },
+          "save_timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Save Timestamp"
+          },
+          "method_content": {
+            "type": "string",
+            "title": "Method Content"
+          },
+          "process_unit_name": {
+            "type": "string",
+            "title": "Process Unit Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tags",
+          "save_timestamp",
+          "method_content",
+          "process_unit_name"
+        ],
+        "title": "PersistedMethod"
       },
       "PlotAxis": {
         "properties": {

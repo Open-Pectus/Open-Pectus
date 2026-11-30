@@ -616,3 +616,31 @@ class WebPushNotificationPreferences(Dto):
     scope: NotificationScope
     topics: list[NotificationTopic]
     process_units: list[str]
+
+
+class PersistedMethod(Dto):
+    tags: str
+    save_timestamp: datetime
+    method_content: str
+    process_unit_name: str
+
+    # required_roles: list[str]
+
+    @staticmethod
+    def from_model(model: Mdl.PersistedMethod) -> PersistedMethod:
+        return PersistedMethod(
+            tags=model.tags,
+            save_timestamp=model.save_timestamp,
+            method_content=model.method_content,
+            process_unit_name=model.process_unit_name,
+            # required_roles=model.required_roles,
+        )
+
+    def to_model(self) -> Mdl.PersistedMethod:
+        return Mdl.PersistedMethod(
+            tags=self.tags,
+            save_timestamp=self.save_timestamp,
+            method_content=self.method_content,
+            process_unit_name=self.process_unit_name,
+            required_roles=set(),  # self.required_roles,
+        )

@@ -5,7 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { PostResponse, GetConfigResponse, ExposePubsubTopicsData, ExposePubsubTopicsResponse, TriggerPublishMswResponse, GetPcodeLanguageConfigurationResponse, GetPcodeTmGrammarData, GetPcodeTmGrammarResponse, GetUnitData, GetUnitResponse, GetUnitsData, GetUnitsResponse, GetProcessValuesData, GetProcessValuesResponse, GetAllProcessValuesData, GetAllProcessValuesResponse, GetAllProcessValuesOfAllAvailableEnginesData, GetAllProcessValuesOfAllAvailableEnginesResponse, ExecuteCommandData, ExecuteCommandResponse, ExecuteControlButtonCommandData, ExecuteControlButtonCommandResponse, GetProcessDiagramData, GetProcessDiagramResponse, GetCommandExamplesData, GetCommandExamplesResponse, GetRunLogData, GetRunLogResponse, GetMethodAndStateData, GetMethodAndStateResponse, GetMethodData, GetMethodResponse, SaveMethodData, SaveMethodResponse, GetPlotConfigurationData, GetPlotConfigurationResponse, GetPlotLogData, GetPlotLogResponse, GetControlStateData, GetControlStateResponse, GetErrorLogData, GetErrorLogResponse, ForceRunLogLineData, ForceRunLogLineResponse, CancelRunLogLineData, CancelRunLogLineResponse, ExposeSystemStateEnumData, ExposeSystemStateEnumResponse, GetActiveUsersData, GetActiveUsersResponse, RegisterActiveUserData, RegisterActiveUserResponse, UnregisterActiveUserData, UnregisterActiveUserResponse, GetRecentRunsData, GetRecentRunsResponse, GetRecentRunData, GetRecentRunResponse, GetRecentRunMethodAndStateData, GetRecentRunMethodAndStateResponse, GetRecentRunRunLogData, GetRecentRunRunLogResponse, GetRecentRunPlotConfigurationData, GetRecentRunPlotConfigurationResponse, GetRecentRunPlotLogData, GetRecentRunPlotLogResponse, GetRecentRunCsvJsonData, GetRecentRunCsvJsonResponse, GetRecentRunArchiveData, GetRecentRunArchiveResponse, GetRecentRunErrorLogData, GetRecentRunErrorLogResponse, GetVersionResponse, GetBuildNumberResponse, GetBuildInfoResponse, GetWebpushConfigResponse, GetNotificationPreferencesData, GetNotificationPreferencesResponse, SaveNotificationPreferencesData, SaveNotificationPreferencesResponse, SubscribeUserData, SubscribeUserResponse, TestNotificationData, TestNotificationResponse } from './types.gen';
+import type { PostResponse, GetConfigResponse, ExposePubsubTopicsData, ExposePubsubTopicsResponse, TriggerPublishMswResponse, GetPcodeLanguageConfigurationResponse, GetPcodeTmGrammarData, GetPcodeTmGrammarResponse, SavePersistedMethodData, SavePersistedMethodResponse, GetPersistedMethodsData, GetPersistedMethodsResponse, GetUnitData, GetUnitResponse, GetUnitsData, GetUnitsResponse, GetProcessValuesData, GetProcessValuesResponse, GetAllProcessValuesData, GetAllProcessValuesResponse, GetAllProcessValuesOfAllAvailableEnginesData, GetAllProcessValuesOfAllAvailableEnginesResponse, ExecuteCommandData, ExecuteCommandResponse, ExecuteControlButtonCommandData, ExecuteControlButtonCommandResponse, GetProcessDiagramData, GetProcessDiagramResponse, GetCommandExamplesData, GetCommandExamplesResponse, GetRunLogData, GetRunLogResponse, GetMethodAndStateData, GetMethodAndStateResponse, GetMethodData, GetMethodResponse, SaveMethodData, SaveMethodResponse, GetPlotConfigurationData, GetPlotConfigurationResponse, GetPlotLogData, GetPlotLogResponse, GetControlStateData, GetControlStateResponse, GetErrorLogData, GetErrorLogResponse, ForceRunLogLineData, ForceRunLogLineResponse, CancelRunLogLineData, CancelRunLogLineResponse, ExposeSystemStateEnumData, ExposeSystemStateEnumResponse, GetActiveUsersData, GetActiveUsersResponse, RegisterActiveUserData, RegisterActiveUserResponse, UnregisterActiveUserData, UnregisterActiveUserResponse, GetRecentRunsData, GetRecentRunsResponse, GetRecentRunData, GetRecentRunResponse, GetRecentRunMethodAndStateData, GetRecentRunMethodAndStateResponse, GetRecentRunRunLogData, GetRecentRunRunLogResponse, GetRecentRunPlotConfigurationData, GetRecentRunPlotConfigurationResponse, GetRecentRunPlotLogData, GetRecentRunPlotLogResponse, GetRecentRunCsvJsonData, GetRecentRunCsvJsonResponse, GetRecentRunArchiveData, GetRecentRunArchiveResponse, GetRecentRunErrorLogData, GetRecentRunErrorLogResponse, GetVersionResponse, GetBuildNumberResponse, GetBuildInfoResponse, GetWebpushConfigResponse, GetNotificationPreferencesData, GetNotificationPreferencesResponse, SaveNotificationPreferencesData, SaveNotificationPreferencesResponse, SubscribeUserData, SubscribeUserResponse, TestNotificationData, TestNotificationResponse } from './types.gen';
 
 @Injectable({
     providedIn: 'root'
@@ -117,6 +117,60 @@ export class LspService {
             url: '/api/lsp/engine/{engine_id}/pcode.tmLanguage.json',
             path: {
                 engine_id: data.engineId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class PersistedMethodService {
+    constructor(public readonly http: HttpClient) { }
+    
+    /**
+     * Save Persisted Method
+     * @param data The data for the request.
+     * @param data.unitId
+     * @param data.requestBody
+     * @param data.xIdentity
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public savePersistedMethod(data: SavePersistedMethodData): Observable<SavePersistedMethodResponse> {
+        return __request(OpenAPI, this.http, {
+            method: 'POST',
+            url: '/api/persisted_methods/{unit_id}',
+            path: {
+                unit_id: data.unitId
+            },
+            headers: {
+                'x-identity': data.xIdentity
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Get Persisted Methods
+     * @param data The data for the request.
+     * @param data.xIdentity
+     * @returns PersistedMethod Successful Response
+     * @throws ApiError
+     */
+    public getPersistedMethods(data: GetPersistedMethodsData = {}): Observable<GetPersistedMethodsResponse> {
+        return __request(OpenAPI, this.http, {
+            method: 'GET',
+            url: '/api/persisted_methods',
+            headers: {
+                'x-identity': data.xIdentity
             },
             errors: {
                 422: 'Validation Error'

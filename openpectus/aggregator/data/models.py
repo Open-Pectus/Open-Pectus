@@ -4,6 +4,7 @@ from datetime import datetime, UTC
 from enum import StrEnum, auto
 from typing import Dict, Any, final, override
 
+import openpectus.aggregator.models as agg_mdl
 from openpectus.aggregator.models import (
     Contributor,
     Method,
@@ -12,18 +13,18 @@ from openpectus.aggregator.models import (
     RunLog,
     AggregatedErrorLog,
     NotificationTopic,
-    NotificationScope
+    NotificationScope,
 )
-from sqlalchemy import JSON, ForeignKey, MetaData, TypeDecorator, DateTime, Dialect
-from sqlalchemy.sql.type_api import TypeEngine, TypeDecorator
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, attribute_keyed_dict
 from pydantic import BaseModel, TypeAdapter
+from sqlalchemy import JSON, ForeignKey, MetaData, DateTime, Dialect
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, attribute_keyed_dict
+from sqlalchemy.sql.type_api import TypeEngine, TypeDecorator
 
 
 # Adapted from: https://gist.github.com/pdmtt/a6dc62f051c5597a8cdeeb8271c1e079?permalink_comment_id=5926672#gistcomment-5926672
 @final
 class PydanticJSON(TypeDecorator[BaseModel]):
-    """JSON column type that encodes/decodes the value using Pydantic TypeAdapter 
+    """JSON column type that encodes/decodes the value using Pydantic TypeAdapter
 
     SAVING:
     - Uses SQLAlchemy JSON type under the hood.
@@ -46,7 +47,7 @@ class PydanticJSON(TypeDecorator[BaseModel]):
         return dialect.type_descriptor(JSON())
 
     @override
-    def process_bind_param(self, value: BaseModel | None,  dialect: Dialect) -> dict[str, Any] | None:
+    def process_bind_param(self, value: BaseModel | None, dialect: Dialect) -> dict[str, Any] | None:
         if value is None:
             return None
         return self.type_adapter.dump_python(value, mode="json")
@@ -54,6 +55,7 @@ class PydanticJSON(TypeDecorator[BaseModel]):
     @override
     def process_result_value(self, value: dict[str, Any] | None, dialect: Dialect) -> BaseModel | None:
         return self.type_adapter.validate_python(value)
+
 
 # class IdLessDBModel(DeclarativeBase):
 #     metadata = MetaData(naming_convention={
@@ -139,7 +141,7 @@ class RecentRun(DBModel):
 
 class PersistedMethodState(BaseModel):
     """ Method state as stored in the database. Line locks are computed by the engine at runtime and not persisted.
-        Importantly locking logic doesn't need to be persisted since when the aggregator shows a recent run, then the whole editor is read-only 
+        Importantly locking logic doesn't need to be persisted since when the aggregator shows a recent run, then the whole editor is read-only
        """
     started_line_ids: list[str]
     executed_line_ids: list[str]
@@ -284,3 +286,31 @@ class WebPushSubscription(DBModel):
     auth: Mapped[str] = mapped_column()
     p256dh: Mapped[str] = mapped_column()
     webpush_notification_preferences: Mapped[WebPushNotificationPreferences] = relationship(back_populates="webpush_subscriptions")
+
+
+class PersistedMethod(DBModel):
+    __tablename__ = "PersistedMethods"
+    tags: Mapped[str] = mapped_column()
+    save_timestamp: Mapped[datetime] = mapped_column(TZDateTime)
+    method_content: Mapped[str] = mapped_column()
+    process_unit_name: Mapped[str] = mapped_column()
+    required_roles: Mapped[set[str]] = mapped_column(type_=JSON, default=[])
+
+    @staticmethod
+    def from_model(persisted_method: agg_mdl.PersistedMethod) -> PersistedMethod:
+        return PersistedMethod(
+            tags=persisted_method.tags,
+            save_timestamp=persisted_method.save_timestamp,
+            method_content=persisted_method.method_content,
+            process_unit_name=persisted_method.process_unit_name,
+            required_roles=persisted_method.required_roles,
+        )
+
+    def to_model(self) -> agg_mdl.PersistedMethod:
+        return agg_mdl.PersistedMethod(
+            tags=self.tags,
+            save_timestamp=self.save_timestamp,
+            method_content=self.method_content,
+            process_unit_name=self.process_unit_name,
+            required_roles=self.required_roles,
+        )
