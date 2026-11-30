@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnDestroy, OnInit, ViewChild, } from '@angular/core';
 import { editor as MonacoEditor } from '@codingame/monaco-vscode-editor-api';
 import { Store } from '@ngrx/store';
 import { Subject } from 'rxjs';
@@ -8,11 +8,12 @@ import { MethodEditorBehaviours } from './method-editor-behaviours';
 import { MonacoEditorComponent } from './monaco-editor.component';
 import { MethodEditorActions } from './ngrx/method-editor.actions';
 import { MethodEditorSelectors } from './ngrx/method-editor.selectors';
+import { LoadMethodDialogComponent } from './load-method-dialog.component';
 
 @Component({
   selector: 'app-method-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CollapsibleElementComponent, MonacoEditorComponent],
+  imports: [CollapsibleElementComponent, MonacoEditorComponent, LoadMethodDialogComponent],
   template: `
     <app-collapsible-element [name]="'Method Editor'" [heightResizable]="true" (contentHeightChanged)="onContentHeightChanged()"
                              [initialContentHeight]="400" (collapseStateChanged)="collapsed = $event" [codiconName]="'codicon-list-flat'">
@@ -34,22 +35,33 @@ import { MethodEditorSelectors } from './ngrx/method-editor.selectors';
                              [editorOptions]="editorOptions()" [fileUriPrefix]="'method_editor'"/>
         </div>
       }
-      @if (!collapsed && methodEditorIsDirty()) {
+      @if (!collapsed) {
         <div floating class="flex flex-row items-center gap-2">
-          <button (click)="onSaveButtonClicked()" [disabled]="versionMismatch()"
-                  class="bg-green-300 flex items-center text-black px-3 py-1.5 rounded-md"
-                  [class.!bg-gray-200]="versionMismatch()">
-            <span class="codicon codicon-save !text-lg"></span>
-            <span class="ml-2">Save method</span>
-          </button>
-          <button (click)="onRefreshButtonClicked()" [disabled]="versionMismatch()"
+          @if (methodEditorIsDirty()) {
+            <button (click)="onSaveButtonClicked()" [disabled]="versionMismatch()"
+                    class="bg-green-300 flex items-center text-black px-3 py-1.5 rounded-md"
+                    [class.!bg-gray-200]="versionMismatch()">
+              <span class="codicon codicon-save text-lg!"></span>
+              <span class="ml-2">Save method</span>
+            </button>
+          }
+          @if (methodEditorIsDirty()) {
+            <button (click)="onRefreshButtonClicked()" [disabled]="versionMismatch()"
+                    class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md"
+                    [class.!bg-gray-200]="versionMismatch()"
+                    title="Refresh: discard unsaved changes and reload the saved method">
+              <span class="codicon codicon-discard text-lg!"></span>
+            </button>
+          }
+          <button (click)="onLoadButtonClicked()" [disabled]="versionMismatch()"
                   class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md"
-                  [class.!bg-gray-200]="versionMismatch()"
-                  title="Refresh: discard unsaved changes and reload the saved method">
-            <span class="codicon codicon-discard !text-lg"></span>
+                  [class.!bg-gray-200]="versionMismatch()">
+            <span class="codicon codicon-git-stash-pop text-lg!"></span>
+            <span class="ml-2">Load method...</span>
           </button>
         </div>
       }
+      <app-load-method-dialog content #loadDialog></app-load-method-dialog>
     </app-collapsible-element>
   `,
 })
@@ -57,6 +69,7 @@ import { MethodEditorSelectors } from './ngrx/method-editor.selectors';
 export class MethodEditorComponent implements OnInit, OnDestroy {
   unitId = input<string>();
   recentRunId = input<string>();
+  @ViewChild(LoadMethodDialogComponent) private loadDialog?: LoadMethodDialogComponent;
   protected isStopped = computed(() => !this.controlState().is_running);
   protected editorSizeChange = new Subject<void>();
   protected collapsed = false;
@@ -118,5 +131,9 @@ export class MethodEditorComponent implements OnInit, OnDestroy {
 
   onTagsChanged(tags: string) {
     this.store.dispatch(MethodEditorActions.tagsChanged({tags}));
+  }
+
+  onLoadButtonClicked() {
+    this.loadDialog?.open();
   }
 }

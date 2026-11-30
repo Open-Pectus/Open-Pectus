@@ -387,6 +387,7 @@ class FromFrontend:
             with database.create_scope():
                 persisted_method_repo = PersistedMethodRepository(database.scoped_session())
                 persisted_method_model = Mdl.PersistedMethod(
+                    id=0,
                     tags=new_method.tags,
                     save_timestamp=datetime.now(UTC),
                     method_content="\n".join([x.content for x in new_method.lines]),

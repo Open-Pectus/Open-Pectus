@@ -621,6 +621,7 @@ class WebPushNotificationPreferences(Dto):
 
 
 class PersistedMethod(Dto):
+    id: int
     tags: str
     save_timestamp: datetime
     method_content: str
@@ -631,6 +632,7 @@ class PersistedMethod(Dto):
     @staticmethod
     def from_model(model: Mdl.PersistedMethod) -> PersistedMethod:
         return PersistedMethod(
+            id=model.id,
             tags=model.tags,
             save_timestamp=model.save_timestamp,
             method_content=model.method_content,
@@ -640,6 +642,7 @@ class PersistedMethod(Dto):
 
     def to_model(self) -> Mdl.PersistedMethod:
         return Mdl.PersistedMethod(
+            id=self.id,
             tags=self.tags,
             save_timestamp=self.save_timestamp,
             method_content=self.method_content,

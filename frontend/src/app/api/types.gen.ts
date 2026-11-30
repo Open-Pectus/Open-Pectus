@@ -108,6 +108,7 @@ export type NotOnline = {
 };
 
 export type PersistedMethod = {
+    id: number;
     tags: string;
     save_timestamp: string;
     method_content: string;

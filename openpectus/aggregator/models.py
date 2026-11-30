@@ -319,6 +319,7 @@ class WebPushNotification(BaseModel):
 
 
 class PersistedMethod(BaseModel):
+    id: int
     tags: str
     save_timestamp: datetime
     method_content: str

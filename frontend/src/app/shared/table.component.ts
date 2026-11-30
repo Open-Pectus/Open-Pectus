@@ -62,7 +62,7 @@ export interface DefaultTableSort<T> {
 export class TableComponent<T> {
   readonly columns = input<TableColumn<T>[]>();
   readonly filter = input<string>();
-  extractId = input.required<(x: T) => string>();
+  extractId = input.required<(x: T) => string | number>();
   readonly rowClicked = output<T>();
   protected sortDir = TableSortDirection.Ascending;
   protected sortColumn?: TableColumn<T>;

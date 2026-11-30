@@ -2649,6 +2649,10 @@
       },
       "PersistedMethod": {
         "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
           "tags": {
             "type": "string",
             "title": "Tags"
@@ -2669,6 +2673,7 @@
         },
         "type": "object",
         "required": [
+          "id",
           "tags",
           "save_timestamp",
           "method_content",

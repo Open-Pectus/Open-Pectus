@@ -308,6 +308,7 @@ class PersistedMethod(DBModel):
 
     def to_model(self) -> agg_mdl.PersistedMethod:
         return agg_mdl.PersistedMethod(
+            id=self.id,
             tags=self.tags,
             save_timestamp=self.save_timestamp,
             method_content=self.method_content,
