@@ -28,9 +28,10 @@ import { LoadMethodDialogComponent } from './load-method-dialog.component';
               </button>
             </div>
           }
-          <div class="flex gap-2 px-1 py-0.5 border-b-2 border-slate-300">
-            <span>Tags:</span>
-            <input class="w-full outline-none" type="text" [value]="tags()" #methodTags (input)="onTagsChanged(methodTags.value)">
+          <div class="flex border-b-4 bg-slate-100 border-slate-200">
+            <span class=" px-2 py-0.5">Tags:</span>
+            <input class="w-full bg-white rounded outline-none px-2 py-0.5" type="text" [value]="tags()" #methodTags
+                   (input)="onTagsChanged(methodTags.value)">
           </div>
           <app-monaco-editor class="block rounded-xs flex-1 pl-1" [editorSizeChange]="editorSizeChange"
                              [unitId]="unitId()" (editorIsReady)="onEditorReady($event)"
@@ -42,25 +43,25 @@ import { LoadMethodDialogComponent } from './load-method-dialog.component';
         <div floating class="flex flex-row items-center gap-2">
           @if (methodEditorIsDirty()) {
             <button (click)="onSaveButtonClicked()" [disabled]="versionMismatch()"
-                    class="bg-green-300 flex items-center text-black px-3 py-1.5 rounded-md"
+                    class="bg-green-200 flex items-center text-black px-3 py-1.5 rounded-md border border-slate-200"
                     [class.!bg-gray-200]="versionMismatch()">
               <span class="codicon codicon-save text-lg!"></span>
-              <span class="ml-2">Save method</span>
+              <span class="ml-2">Save</span>
             </button>
           }
           @if (methodEditorIsDirty()) {
             <button (click)="onRefreshButtonClicked()" [disabled]="versionMismatch()"
-                    class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md"
+                    class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md border border-slate-200"
                     [class.!bg-gray-200]="versionMismatch()"
                     title="Refresh: discard unsaved changes and reload the saved method">
               <span class="codicon codicon-discard text-lg!"></span>
             </button>
           }
           <button (click)="onLoadButtonClicked()" [disabled]="versionMismatch()"
-                  class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md"
+                  class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md border border-slate-200"
                   [class.!bg-gray-200]="versionMismatch()">
             <span class="codicon codicon-git-stash-pop text-lg!"></span>
-            <span class="ml-2">Load method</span>
+            <span class="ml-2">Load</span>
           </button>
         </div>
       }
