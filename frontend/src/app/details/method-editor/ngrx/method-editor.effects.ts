@@ -32,6 +32,13 @@ export class MethodEditorEffects {
     }),
   ));
 
+  deletePersistedMethod = createEffect(() => this.actions.pipe(
+    ofType(MethodEditorActions.deletePersistedMethodClicked),
+    switchMap(({id}) => {
+      return this.persistedMethodService.deletePersistedMethod({persistedMethodId: id});
+    })
+  ), {dispatch: false});
+
   // savePersistedMethod = createEffect(() => this.actions.pipe(
   //   ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
   //   concatLatestFrom(() => [

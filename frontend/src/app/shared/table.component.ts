@@ -62,7 +62,8 @@ export interface DefaultTableSort<T> {
 export class TableComponent<T> {
   readonly columns = input<TableColumn<T>[]>();
   readonly filter = input<string>();
-  extractId = input.required<(x: T) => string | number>();
+  readonly extractId = input.required<(x: T) => string | number>();
+  readonly dateFormat = input<string>();
   readonly rowClicked = output<T>();
   protected sortDir = TableSortDirection.Ascending;
   protected sortColumn?: TableColumn<T>;
@@ -96,7 +97,7 @@ export class TableComponent<T> {
   }
 
   format(value: T[keyof T], column: TableColumn<T>): string | T[keyof T] | undefined {
-    if(column.isDate) return this.datePipe.transform(this.toDate(value))?.toString();
+    if(column.isDate) return this.datePipe.transform(this.toDate(value), this.dateFormat())?.toString();
     if(column.transform !== undefined) return column.transform(value);
     return value;
   }

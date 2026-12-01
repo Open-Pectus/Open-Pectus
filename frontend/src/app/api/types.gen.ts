@@ -356,6 +356,13 @@ export type GetPersistedMethodsData = {
 
 export type GetPersistedMethodsResponse = (Array<PersistedMethod>);
 
+export type DeletePersistedMethodData = {
+    persistedMethodId: number;
+    xIdentity?: string;
+};
+
+export type DeletePersistedMethodResponse = (unknown);
+
 export type GetUnitData = {
     unitId: string;
     xIdentity?: string;

@@ -31,7 +31,7 @@ export interface PvAndPosition {
 
         @if (hasCommands(processValue())) {
           <div
-              class="absolute -top-2 -right-0.5 text-[0]! bg-sky-200 rounded-full border-sky-300 border-b border-l"
+              class="absolute -top-2 -right-0.5 text-[0rem]! bg-sky-200 rounded-full border-sky-300 border-b border-l"
               [class.!border-indigo-400]="processValue().simulated"
               [class.!bg-indigo-300]="processValue().simulated"
               title="Has commands">

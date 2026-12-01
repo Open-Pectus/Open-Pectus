@@ -33,3 +33,9 @@ async def get_persisted_methods(user_roles: UserRolesValue) -> list[Dto.Persiste
             continue
         persisted_methods_dtos.append(Dto.PersistedMethod.from_model(persisted_method_model))
     return persisted_methods_dtos
+
+
+@router.delete('/persisted_methods/{persisted_method_id}', response_model_exclude_none=True)
+async def delete_persisted_method(persisted_method_id: int):
+    repo = PersistedMethodRepository(database.scoped_session())
+    repo.delete_persisted_method(persisted_method_id)

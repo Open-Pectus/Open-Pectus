@@ -1785,6 +1785,56 @@
         }
       }
     },
+    "/api/persisted_methods/{persisted_method_id}": {
+      "delete": {
+        "tags": [
+          "persisted_method"
+        ],
+        "summary": "Delete Persisted Method",
+        "operationId": "delete_persisted_method",
+        "parameters": [
+          {
+            "name": "persisted_method_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Persisted Method Id"
+            }
+          },
+          {
+            "name": "x-identity",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lsp/pcode.language-configuration.json": {
       "get": {
         "tags": [

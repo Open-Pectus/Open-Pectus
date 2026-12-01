@@ -293,5 +293,10 @@ class PersistedMethodRepository(RepositoryBase):
     def get_persisted_methods_list(self) -> Sequence[PersistedMethod]:
         return self.db_session.scalars(select(PersistedMethod)).all()
 
+    def delete_persisted_method(self, id: int):
+        to_delete = self.db_session.scalar(select(PersistedMethod).where(PersistedMethod.id == id))
+        self.db_session.delete(to_delete)
+        self.db_session.commit()
+
     # def get_persisted_method(self, id: str) -> PersistedMethod | None:
     #     return self.db_session.scalar(select(PersistedMethod).where(PersistedMethod.id == id))
