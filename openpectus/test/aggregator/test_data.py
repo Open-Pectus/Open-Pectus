@@ -27,8 +27,6 @@ from alembic.script import ScriptDirectory
 def configure_db():
     database.configure_db("sqlite:///:memory:")
 
-JSON_SCHEMA_SNAPSHOT = Path(__file__).parent / "json_column_schemas.snapshot.json"
-
 def create_db():
     # we can't use the migrations scripts, as in the migrate_db function, but must create the tables here on the fly,
     # due to the TestModel only being registered here, and thus not being migrated by the migration scripts
