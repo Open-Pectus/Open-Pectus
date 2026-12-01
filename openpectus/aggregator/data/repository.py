@@ -297,6 +297,3 @@ class PersistedMethodRepository(RepositoryBase):
         to_delete = self.db_session.scalar(select(PersistedMethod).where(PersistedMethod.id == id))
         self.db_session.delete(to_delete)
         self.db_session.commit()
-
-    # def get_persisted_method(self, id: str) -> PersistedMethod | None:
-    #     return self.db_session.scalar(select(PersistedMethod).where(PersistedMethod.id == id))

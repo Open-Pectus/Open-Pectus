@@ -39,25 +39,6 @@ export class MethodEditorEffects {
     })
   ), {dispatch: false});
 
-  // savePersistedMethod = createEffect(() => this.actions.pipe(
-  //   ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
-  //   concatLatestFrom(() => [
-  //     this.store.select(DetailsSelectors.processUnit),
-  //     this.store.select(MethodEditorSelectors.method),
-  //     this.store.select(MethodEditorSelectors.tags)
-  //   ]),
-  //   switchMap(([_, unit, method, tags]) => {
-  //     if(unit === undefined) return of();
-  //     const persistedMethod: PersistedMethod = {
-  //       method_content: method.lines.map(line => line.content).join('\n'),
-  //       process_unit_name: unit.name,
-  //       save_timestamp: formatISO(new Date()),
-  //       tags: tags,
-  //     };
-  //     return this.persistedMethodService.savePersistedMethod({requestBody: persistedMethod, unitId: unit.id});
-  //   }),
-  // ), {dispatch: false});
-
   fetchContentWhenComponentInitializedForUnit = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.methodEditorComponentInitializedForUnit),
     switchMap(({unitId}) => {

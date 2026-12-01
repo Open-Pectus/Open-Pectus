@@ -10,18 +10,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["persisted_method"])
 
 
-# @router.post('/persisted_methods/{unit_id}', response_model_exclude_none=True)
-# async def save_persisted_method(unit_id: str, persisted_method_dto: Dto.PersistedMethod, user_roles: UserRolesValue,
-#                                 agg: Aggregator = Depends(agg_deps.get_aggregator)):
-#     process_unit = get_registered_engine_data_or_fail(unit_id, user_roles, agg)
-#     with database.create_scope():
-#         persisted_method_repo = PersistedMethodRepository(database.scoped_session())
-#         model = persisted_method_dto.to_model()
-#         model.required_roles = process_unit.required_roles
-#         persisted_method_repo.store_persisted_method(model)
-#     # await agg.from_frontend.save_persisted_method(persisted_method=persisted_method_dto.to_model(), user_roles=user_roles)
-
-
 @router.get('/persisted_methods', response_model_exclude_none=True)
 async def get_persisted_methods(user_roles: UserRolesValue) -> list[Dto.PersistedMethod]:
     repo = PersistedMethodRepository(database.scoped_session())

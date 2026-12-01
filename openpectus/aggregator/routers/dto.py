@@ -628,8 +628,6 @@ class PersistedMethod(Dto):
     method_content: str
     process_unit_name: str
 
-    # required_roles: list[str]
-
     @staticmethod
     def from_model(model: Mdl.PersistedMethod) -> PersistedMethod:
         return PersistedMethod(
@@ -638,7 +636,6 @@ class PersistedMethod(Dto):
             save_timestamp=model.save_timestamp,
             method_content=model.method_content,
             process_unit_name=model.process_unit_name,
-            # required_roles=model.required_roles,
         )
 
     def to_model(self) -> Mdl.PersistedMethod:
@@ -648,5 +645,5 @@ class PersistedMethod(Dto):
             save_timestamp=self.save_timestamp,
             method_content=self.method_content,
             process_unit_name=self.process_unit_name,
-            required_roles=set(),  # self.required_roles,
+            required_roles=set(),
         )
