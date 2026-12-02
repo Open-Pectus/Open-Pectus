@@ -31,7 +31,7 @@ import { CollapsibleElementStorageService } from './collapsible-element-storage.
       </div>
       <!-- Shared grid cell bounds the sticky [floating] content to the content area -->
       <div class="grid grid-cols-[minmax(0,1fr)]">
-        <div class="[grid-area:1/1] bg-white lg:rounded-xs mt-1 h-full outline-gray-300" [class.transition-[height]]="!isDragging" #content
+        <div class="[grid-area:1/1] bg-white lg:rounded-xs mt-1 outline-gray-300" [class.transition-[height]]="!isDragging" #content
              [class.overflow-hidden]="!contentOverflow()" [class.outline-1]="!collapsed"
              [style.height.px]="height" (transitionend)="onTransitionEndContentContainer($event)">
           <ng-content select="[content]"/>

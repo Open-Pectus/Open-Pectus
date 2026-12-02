@@ -2,10 +2,10 @@ import os
 from typing import Annotated, Any
 
 import jwt
-from openpectus.aggregator.data.models import RecentEngine, RecentRun
-from openpectus.aggregator.models import EngineData
 from fastapi import APIRouter, HTTPException, status
 from fastapi.params import Header, Security
+from openpectus.aggregator.data.models import RecentEngine, RecentRun
+from openpectus.aggregator.models import EngineData, PersistedMethod
 from openpectus.aggregator.routers.dto import AuthConfig
 
 router = APIRouter(tags=["auth"])
@@ -27,6 +27,7 @@ access_token_issuer = f"https://sts.windows.net/{tenant_id}/" if tenant_id else 
 if use_auth:
     assert tenant_id is not None, "Assign Tenant ID to environment variable AZURE_DIRECTORY_TENANT_ID"
     assert client_id is not None, "Assign Client ID to environment variable AZURE_APPLICATION_CLIENT_ID"
+
 
 @router.get("/config")
 def get_config() -> AuthConfig:
@@ -104,6 +105,7 @@ def user_roles(x_identity: Annotated[str, Header()] = "") -> set[str]:
         roles |= set(["Daemon"])
     return roles
 
+
 def user_id(x_identity: Annotated[str, Header()] = "") -> str | None:
     if not use_auth:
         return None
@@ -121,6 +123,6 @@ UserIdDependency = Security(user_id)
 UserIdValue = Annotated[str | None, UserIdDependency]
 
 
-def has_access(engine_or_run: EngineData | RecentEngine | RecentRun, user_roles: set[str]):
-    required_roles = set(engine_or_run.required_roles)
+def has_access(model_with_required_roles: EngineData | RecentEngine | RecentRun | PersistedMethod, user_roles: set[str]):
+    required_roles = set(model_with_required_roles.required_roles)
     return len(required_roles) == 0 or len(required_roles & user_roles) > 0

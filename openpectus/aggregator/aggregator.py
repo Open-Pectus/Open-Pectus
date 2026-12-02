@@ -10,7 +10,7 @@ import openpectus.protocol.aggregator_messages as AM
 import openpectus.protocol.engine_messages as EM
 import openpectus.protocol.messages as M
 from openpectus.aggregator.data import database
-from openpectus.aggregator.data.repository import RecentRunRepository, PlotLogRepository, RecentEngineRepository, WebPushRepository
+from openpectus.aggregator.data.repository import RecentRunRepository, PlotLogRepository, RecentEngineRepository, WebPushRepository, PersistedMethodRepository
 from openpectus.aggregator.exceptions import AggregatorCallerException, AggregatorInternalException
 from openpectus.aggregator.frontend_publisher import FrontendPublisher, PubSubTopic
 from openpectus.aggregator.models import Contributor, EngineData, NotificationScope
@@ -237,7 +237,7 @@ class FromEngine:
         tag_values = engine_data.tags_info.map.values()
         latest_tag_tick_time = max([tag.tick_time for tag in tag_values]) if len(tag_values) > 0 else 0
         time_threshold_exceeded = latest_persisted_tick_time is None \
-            or latest_tag_tick_time - latest_persisted_tick_time > engine_data.data_log_interval_seconds
+                                  or latest_tag_tick_time - latest_persisted_tick_time > engine_data.data_log_interval_seconds
 
         if engine_data.run_data.run_id is not None and time_threshold_exceeded:
             tag_values_to_persist = [tag_value.model_copy() for tag_value in engine_data.tags_info.map.values()
@@ -382,6 +382,20 @@ class FromFrontend:
                 self.publish_new_contributor_notification(engine_id, user)
             engine_data.contributors.add(user)
             asyncio.create_task(self.publisher.publish_method_changed(engine_id))
+
+            # store persisted method
+            with database.create_scope():
+                persisted_method_repo = PersistedMethodRepository(database.scoped_session())
+                persisted_method_model = Mdl.PersistedMethod(
+                    id=0,
+                    tags=new_method.tags,
+                    save_timestamp=datetime.now(UTC),
+                    method_content="\n".join([x.content for x in new_method.lines]),
+                    process_unit_name=engine_data.name,
+                    required_roles=engine_data.required_roles
+                )
+                persisted_method_repo.store_persisted_method(persisted_method_model)
+
         return new_method.version
 
     async def request_cancel(self, engine_id, line_id: str, user: Contributor) -> bool:

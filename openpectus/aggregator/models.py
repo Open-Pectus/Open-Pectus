@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import logging
 import math
 import time
@@ -31,13 +32,15 @@ SystemStateEnum = Mdl.SystemStateEnum
 TagDirection = Mdl.TagDirection
 UodDefinition = Mdl.UodDefinition
 
+
 class Method(Mdl.Method):
+    tags: str
     version: int
     last_author: str
 
     @staticmethod
     def empty() -> Method:
-        return Method(lines=Mdl.Method.empty().lines, version=0, last_author='')
+        return Method(lines=Mdl.Method.empty().lines, tags='', version=0, last_author='')
 
 
 class AggregatedErrorLogEntry(BaseModel):
@@ -143,6 +146,7 @@ class TagsInfo(BaseModel):
     def values(self) -> Iterable[TagValue]:
         return self.map.values()
 
+
 class RunData(BaseModel):
     """ Represents data that strictly belongs in a specific run. """
 
@@ -169,6 +173,7 @@ class ActiveUser(BaseModel):
 
     id: str  # oid from identity token or a made up id from frontend if Anon, used to get profile photos from ms graph api
     name: str  # Same value as emitted by openpectus.aggregator.auth.user_name
+
 
 class Contributor(BaseModel):
     """ Represents a contributor to a process unit """
@@ -218,6 +223,10 @@ class EngineData:
         self.data_log_interval_seconds: float = data_log_interval_seconds
         self.queued_runlog: RunLog = RunLog.empty()
 
+    @property
+    def name(self) -> str:
+        return f"{self.computer_name} ({self.uod_name})"
+
     def __str__(self) -> str:
         return f'{self.__class__.__name__}(engine_id="{self.engine_id}", control_state={self.control_state})'
 
@@ -252,10 +261,12 @@ class EngineData:
         self.method_state = MethodState.empty()
         self.contributors = set()
 
+
 class NotificationScope(StrEnum):
     PROCESS_UNITS_WITH_RUNS_IVE_CONTRIBUTED_TO = auto()
     PROCESS_UNITS_I_HAVE_ACCESS_TO = auto()
     SPECIFIC_PROCESS_UNITS = auto()
+
 
 class NotificationTopic(StrEnum):
     RUN_START = auto()
@@ -267,6 +278,7 @@ class NotificationTopic(StrEnum):
     NEW_CONTRIBUTOR = auto()
     METHOD_ERROR = auto()
     NETWORK_ERRORS = auto()
+
 
 class WebPushNotificationPreferences(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -301,6 +313,15 @@ class WebPushNotification(BaseModel):
     requireInteraction: bool | None = None  # notification will automatically close after a time unless this is set to True
     silent: bool | None = None  # if True, notification will not make sound or vibration
     tag: str | None = None  # an id for the notification, used for renotify
-    timestamp: NonNegativeInt | None = Field(default_factory=lambda: int(time.time()*1000))  # unix timestamp in milliseconds
+    timestamp: NonNegativeInt | None = Field(default_factory=lambda: int(time.time() * 1000))  # unix timestamp in milliseconds
     title: str
     vibrate: list[NonNegativeInt] | None = None
+
+
+class PersistedMethod(BaseModel):
+    id: int
+    tags: str
+    save_timestamp: datetime
+    method_content: str
+    process_unit_name: str
+    required_roles: set[str]

@@ -27,7 +27,7 @@ import {
 const startedLines = [2];
 const executedLines = [1, 4];
 const contentLockedLines = [4];
-const lockedLines = [1,2];
+const lockedLines = [1, 2];
 const controlState: ControlState = {
   is_running: false,
   is_holding: false,
@@ -462,6 +462,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
       {
         engine_id: '2',
@@ -479,6 +480,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
       {
         engine_id: '3',
@@ -496,6 +498,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
       {
         engine_id: '4',
@@ -513,6 +516,7 @@ export const handlers = [
         uod_author_name: 'someone',
         uod_author_email: 'someone@example.com',
         uod_filename: 'some_uod_file',
+        method_tags: '',
       },
     ]);
   }),
@@ -605,7 +609,7 @@ export const handlers = [
       {id: 'g', content: '}'},
     ];
     const result = HttpResponse.json<MethodAndState>({
-      method: {lines: lines, version: 3, last_author: 'some guy'},
+      method: {lines: lines, tags: '', version: 3, last_author: 'some guy'},
       state: {
         started_line_ids: startedLines.map(no => (no + 9).toString(36)),
         executed_line_ids: executedLines.map(no => (no + 9).toString(36)),
@@ -824,6 +828,7 @@ export const handlers = [
           {id: 'f', content: ' "another unrun": "line"'},
           {id: 'g', content: '}'},
         ],
+        tags: '',
         version: 3,
         last_author: 'your worst enemy',
       },
@@ -973,6 +978,7 @@ export const handlers = [
       uod_author_name: 'someone',
       uod_author_email: 'someone@example.com',
       uod_filename: 'some_uod_file',
+      method_tags: '',
     });
   }),
 
