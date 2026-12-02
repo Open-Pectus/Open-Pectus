@@ -96,18 +96,21 @@ export class DetailsEffects {
     mergeMap(async ([{command}, unitId, methodIsDirty]) => {
       if(unitId === undefined) return DetailsActions.controlCommandExecutionCancelled();
       if(command === UnitControlCommands.Start && methodIsDirty) {
+        const saveAndStart = 'Save & Start';
+        const revertChangesAndStart = 'Revert changes & Start';
+        const cancel = 'Cancel';
         const choice = await this.confirm.ask('You have unsaved changes how do you want to proceed?',
-          ['Save & Start', 'Revert changes & Start', 'Cancel']);
-        if(choice === 'Save & Start') {
+          [saveAndStart, revertChangesAndStart, cancel]);
+        if(choice === saveAndStart) {
           //First subscribe to event, then await to ensure the event will be caught always.
           const saveDone = firstValueFrom(this.actions.pipe(ofType(MethodEditorActions.modelSaved)));
           this.store.dispatch(MethodEditorActions.saveButtonClicked());
           await saveDone;
-        } else if(choice === 'Revert changes & Start') {
+        } else if(choice === revertChangesAndStart) {
           const revertDone = firstValueFrom(this.actions.pipe(ofType(MethodEditorActions.methodFetchedDueToRefresh)));
           this.store.dispatch(MethodEditorActions.methodRefreshRequested({unitId}));
           await revertDone;
-        } else if(choice === 'Cancel') {
+        } else if(choice === cancel) {
           return DetailsActions.controlCommandExecutionCancelled();
         }
       }
