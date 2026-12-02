@@ -112,4 +112,6 @@ def get_recent_run_error_log(user_roles: UserRolesValue, run_id: str) -> Dto.Agg
 @router.post('/{run_id}/method_tags', response_model_exclude_none=True)
 async def update_method_tags(run_id: str, method_tags: Annotated[str, Body(embed=True)]):
     repo = RecentRunRepository(database.scoped_session())
-    repo.update_tags(run_id, method_tags)
+    result = repo.update_tags(run_id, method_tags)
+    if not result:
+        raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail='Recent Run or its Method not found')
