@@ -23,6 +23,10 @@ export type AuthConfig = {
     well_known_url?: string;
 };
 
+export type Body_update_method_tags = {
+    method_tags: string;
+};
+
 export type BuildInfo = {
     build_number: string;
     git_sha: string;
@@ -589,6 +593,14 @@ export type GetRecentRunErrorLogData = {
 };
 
 export type GetRecentRunErrorLogResponse = (AggregatedErrorLog);
+
+export type UpdateMethodTagsData = {
+    requestBody: Body_update_method_tags;
+    runId: string;
+    xIdentity?: string;
+};
+
+export type UpdateMethodTagsResponse = (unknown);
 
 export type GetVersionResponse = (unknown);
 

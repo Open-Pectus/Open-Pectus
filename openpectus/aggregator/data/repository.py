@@ -19,6 +19,7 @@ from openpectus.aggregator.data.models import (
 from openpectus.protocol.models import SystemTagName
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 logger = logging.getLogger(__name__)
 
@@ -184,19 +185,27 @@ class RecentRunRepository(RepositoryBase):
     def get_all(self) -> Iterable[RecentRun]:
         return self.db_session.scalars(select(RecentRun)).all()
 
-    def get_method_and_state_by_run_id(self, run_id: str):
+    def get_method_and_state_by_run_id(self, run_id: str) -> RecentRunMethodAndState | None:
         return self.db_session.scalar(select(RecentRunMethodAndState).where(RecentRunMethodAndState.run_id == run_id))
 
-    def get_plot_configuration_by_run_id(self, run_id: str):
+    def get_plot_configuration_by_run_id(self, run_id: str) -> RecentRunPlotConfiguration | None:
         return self.db_session.scalar(
             select(RecentRunPlotConfiguration.plot_configuration).where(RecentRunPlotConfiguration.run_id == run_id)
         )
 
-    def get_run_log_by_run_id(self, run_id: str):
+    def get_run_log_by_run_id(self, run_id: str) -> RecentRun | None:
         return self.db_session.scalar(select(RecentRunRunLog.run_log).where(RecentRunRunLog.run_id == run_id))
 
-    def get_error_log_by_run_id(self, run_id: str):
+    def get_error_log_by_run_id(self, run_id: str) -> RecentRunErrorLog | None:
         return self.db_session.scalar(select(RecentRunErrorLog.error_log).where(RecentRunErrorLog.run_id == run_id))
+
+    def update_tags(self, run_id: str, method_tags: str):
+        recent_run = self.get_by_run_id(run_id)
+        recent_run.method_tags = method_tags
+        method_and_state = self.get_method_and_state_by_run_id(run_id)
+        method_and_state.method.tags = method_tags
+        flag_modified(method_and_state, "method")  # see https://gist.github.com/imankulov/4051b7805ad737ace7d8de3d3f934d6b
+        self.db_session.commit()
 
 
 class RecentEngineRepository(RepositoryBase):

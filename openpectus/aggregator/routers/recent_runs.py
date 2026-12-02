@@ -1,9 +1,9 @@
-from typing import List
+from typing import List, Annotated
 
 import openpectus.aggregator.data.models as Db
 import openpectus.aggregator.models as Mdl
 import openpectus.aggregator.routers.dto as Dto
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Body
 from openpectus.aggregator.csv_generator import generate_csv_string
 from openpectus.aggregator.data import database
 from openpectus.aggregator.data.repository import PlotLogRepository, RecentRunRepository
@@ -107,3 +107,9 @@ def get_recent_run_error_log(user_roles: UserRolesValue, run_id: str) -> Dto.Agg
     if error_log is None:
         raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail='Error Log not found')
     return Dto.AggregatedErrorLog.from_model(Mdl.AggregatedErrorLog.model_validate(error_log))
+
+
+@router.post('/{run_id}/method_tags', response_model_exclude_none=True)
+async def update_method_tags(run_id: str, method_tags: Annotated[str, Body(embed=True)]):
+    repo = RecentRunRepository(database.scoped_session())
+    repo.update_tags(run_id, method_tags)

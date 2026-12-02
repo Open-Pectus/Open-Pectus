@@ -32,6 +32,20 @@ export class MethodEditorEffects {
     }),
   ));
 
+  updateRecentRunMethodTags = createEffect(() => this.actions.pipe(
+    ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
+    concatLatestFrom(() => [
+      this.store.select(DetailsSelectors.recentRun),
+      this.store.select(MethodEditorSelectors.methodTags),
+    ]),
+    switchMap(([_, recentRun, methodTags]) => {
+      if(recentRun === undefined) return of();
+      return this.recentRunsService.updateMethodTags({runId: recentRun.run_id, requestBody: {method_tags: methodTags}}).pipe(
+        map(() => MethodEditorActions.tagsSaved())
+      );
+    })
+  ));
+
   deletePersistedMethod = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.deletePersistedMethodClicked),
     switchMap(({id}) => {
@@ -95,11 +109,11 @@ export class MethodEditorEffects {
     }),
   ));
 
-  fetchMethodRefreshRequest = createEffect(() => this.actions.pipe(
+  fetchMethodOnRefreshRequest = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.methodRefreshRequested),
     mergeMap(({unitId}) => {
       return this.processUnitService.getMethod({unitId}).pipe(
-        map(method => MethodEditorActions.methodFetchedDueToUpdate({method})),
+        map(method => MethodEditorActions.methodFetchedDueToRefresh({method})),
       );
     }),
   ));

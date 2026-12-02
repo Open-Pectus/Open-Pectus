@@ -40,6 +40,11 @@ const reducer = createReducer(initialState,
       draft.method = method;
     }
   })),
+  on(MethodEditorActions.methodFetchedDueToRefresh, (state, {method}) => produce(state, draft => {
+    draft.method = method;
+    draft.isDirty = false;
+    draft.versionMismatch = false;
+  })),
   on(MethodEditorActions.methodStateFetchedDueToUpdate, (state, {methodAndState}) => produce(state, draft => {
     if(!UtilMethods.arrayEquals(draft.methodState.executed_line_ids, methodAndState.state.executed_line_ids)) {
       draft.methodState.executed_line_ids = methodAndState.state.executed_line_ids;
@@ -82,14 +87,12 @@ const reducer = createReducer(initialState,
     draft.isDirty = false;
     draft.method.version = newVersion;
   })),
+  on(MethodEditorActions.tagsSaved, state => produce(state, draft => {
+    draft.isDirty = false;
+  })),
   on(MethodEditorActions.linesChanged, (state, {lines}) => produce(state, draft => {
     draft.isDirty = true;
     draft.method.lines = lines;
-  })),
-  on(MethodEditorActions.methodRefreshRequested, state => produce(state, draft => {
-    draft.method = initialState.method;
-    draft.isDirty = false;
-    draft.versionMismatch = false;
   })),
   on(MethodEditorActions.tagsChanged, (state, {tags}) => produce(state, draft => {
     draft.method.tags = tags;

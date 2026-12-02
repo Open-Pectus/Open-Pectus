@@ -49,7 +49,7 @@ import { LoadMethodDialogComponent } from './load-method-dialog.component';
               <span class="ml-2">Save</span>
             </button>
           }
-          @if (methodEditorIsDirty()) {
+          @if (methodEditorIsDirty() && isProcessUnit()) {
             <button (click)="onRefreshButtonClicked()" [disabled]="versionMismatch()"
                     class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md border border-slate-200"
                     [class.!bg-gray-200]="versionMismatch()"
@@ -57,12 +57,14 @@ import { LoadMethodDialogComponent } from './load-method-dialog.component';
               <span class="codicon codicon-discard text-lg!"></span>
             </button>
           }
-          <button (click)="onLoadButtonClicked()" [disabled]="versionMismatch()"
-                  class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md border border-slate-200"
-                  [class.!bg-gray-200]="versionMismatch()">
-            <span class="codicon codicon-git-stash-pop text-lg!"></span>
-            <span class="ml-2">Load</span>
-          </button>
+          @if (isProcessUnit()) {
+            <button (click)="onLoadButtonClicked()" [disabled]="versionMismatch()"
+                    class="bg-slate-100 flex items-center text-black px-3 py-1.5 rounded-md border border-slate-200"
+                    [class.!bg-gray-200]="versionMismatch()">
+              <span class="codicon codicon-git-stash-pop text-lg!"></span>
+              <span class="ml-2">Load</span>
+            </button>
+          }
         </div>
       }
       <app-load-method-dialog content #loadDialog></app-load-method-dialog>
@@ -74,13 +76,14 @@ export class MethodEditorComponent implements OnInit, OnDestroy {
   unitId = input<string>();
   recentRunId = input<string>();
   @ViewChild(LoadMethodDialogComponent) private loadDialog?: LoadMethodDialogComponent;
+  private store = inject(Store);
+  protected isProcessUnit = computed(() => this.store.selectSignal(DetailsSelectors.processUnitId)() !== undefined);
   protected isStopped = computed(() => !this.controlState().is_running);
   protected editorSizeChange = new Subject<void>();
   protected collapsed = false;
   protected editorOptions = computed(() => {
     return {readOnly: this.recentRunId() !== undefined, readOnlyMessage: {value: 'You cannot edit an already executed program'}};
   });
-  private store = inject(Store);
   protected methodEditorIsDirty = this.store.selectSignal(MethodEditorSelectors.isDirty);
   protected versionMismatch = this.store.selectSignal(MethodEditorSelectors.versionMismatch);
   protected method = this.store.selectSignal(MethodEditorSelectors.method);
