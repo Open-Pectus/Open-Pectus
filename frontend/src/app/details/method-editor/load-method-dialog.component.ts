@@ -12,7 +12,11 @@ import { Store } from '@ngrx/store';
   template: `
     <dialog #dialog closedby="any"
             class="m-auto max-w-7xl rounded-lg border border-slate-500 drop-shadow-2xl  drop-shadow-gray-500 max-h-4/5 overscroll-contain">
-      <h1 class="font-bold p-3 bg-slate-600 text-white">Persisted Methods</h1>
+      <div class="p-3 bg-slate-600 text-white flex justify-between items-center">
+        <h1 class="font-bold">Persisted Methods</h1>
+        <button class="codicon codicon-close text-[21px]!" (click)="close()"></button>
+      </div>
+
       <div class="grid grid-cols-[5fr_2fr] grid-rows-1 gap-3 h-180 p-3">
         <div class="flex flex-col gap-1">
           <input type="text" placeholder="Filter Methods" class="p-1 w-full outline-none rounded border border-slate-300" #filterInput
@@ -25,9 +29,7 @@ import { Store } from '@ngrx/store';
         </div>
         <div class="flex flex-col gap-3 overflow-hidden">
           <h2 class="font-semibold">Method Preview</h2>
-          <div class="border border-slate-400 rounded overflow-auto whitespace-pre grow px-1">
-            {{ chosenMethod()?.method_content }}
-          </div>
+          <div class="border border-slate-400 rounded overflow-auto whitespace-pre grow px-1">{{ chosenMethod()?.method_content }}</div>
           <div class="flex justify-between">
             <button [disabled]="chosenMethod() === undefined"
                     class="bg-green-200 disabled:bg-slate-100 rounded py-1.5 px-3 flex items-center gap-2 border border-slate-200"
