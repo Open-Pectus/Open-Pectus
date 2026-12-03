@@ -1,6 +1,11 @@
 import os
 import unittest
+import json
+from pathlib import Path
 from datetime import UTC, datetime
+from typing import Any, get_args, get_type_hints
+from pydantic import TypeAdapter
+from sqlalchemy import JSON, Enum
 
 import openpectus.aggregator.data.models as DMdl
 import openpectus.aggregator.models as Mdl
@@ -10,14 +15,17 @@ from alembic.config import Config
 from openpectus.aggregator.data import database
 from openpectus.aggregator.data.repository import RecentRunRepository
 from openpectus.aggregator.routers.serialization import deserialize, serialize
+from pydantic.json_schema import JsonSchemaValue
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Mapped, mapped_column
 
+import hashlib
+from alembic.script import ScriptDirectory
+
 
 def configure_db():
     database.configure_db("sqlite:///:memory:")
-
 
 def create_db():
     # we can't use the migrations scripts, as in the migrate_db function, but must create the tables here on the fly,
@@ -82,6 +90,33 @@ class DatabaseTest(unittest.TestCase):
         # command.current(alembic_cfg, True) # useful for debugging
         command.check(alembic_cfg)
         os.remove(db_filename)
+
+    def collect_stored_data_schemas(self) -> dict[str, Any]:
+        """ Everything that decides whether existing rows can still be loaded by the current code. """
+        schemas: dict[str, Any] = {}
+        for mapper in DMdl.DBModel.registry.mappers:
+            hints = get_type_hints(mapper.class_)
+            for key, column in mapper.columns.items():
+                name = f"{column.table.name}.{column.name}"
+                if isinstance(column.type, DMdl.PydanticJSON):
+                    schemas[name] = column.type.type_adapter.json_schema(mode="validation")
+                elif isinstance(column.type, JSON):
+                    content_type = get_args(hints[key])[0]
+                    schemas[name] = TypeAdapter(content_type).json_schema(mode="validation")
+                elif isinstance(column.type, Enum):
+                    schemas[name] = sorted(column.type.enums)
+        return schemas
+
+    def test_no_unmigrated_json_column_changes(self):
+        schemas = json.dumps(self.collect_stored_data_schemas(), sort_keys=True)
+        current = hashlib.sha256(schemas.encode()).hexdigest()[:12]
+        script = ScriptDirectory.from_config(get_modified_alembic_config())
+        declared = next((rev.module.json_schema_hash for rev in script.walk_revisions()  
+                         if hasattr(rev.module, "json_schema_hash")), None)
+        self.assertEqual(declared, current,
+            "The format of some data stored as JSON or Enum in a database column has changed. " +
+            "Please make sure any necessary migration is in place. " +
+            f"Then add the following variable to the latest Alembic revision: json_schema_hash = '{current}'")
 
     def test_create_row_scoped(self):
         init_db()
