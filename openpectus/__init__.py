@@ -21,7 +21,7 @@ with open(os.path.join(path, "build.json")) as file:
 
 def log_setup_colorlog(root_loglevel: int = logging.INFO):
     handler = colorlog.StreamHandler()
-    handler.setFormatter(colorlog.ColoredFormatter('%(log_color)s%(levelname)s:%(name)s:%(message)s'))
+    handler.setFormatter(colorlog.ColoredFormatter('%(log_color)s%(levelname)s: %(name)s: %(message)s'))
 
     logging.root.setLevel(root_loglevel)
     logging.root.handlers.clear()

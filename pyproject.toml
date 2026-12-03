@@ -32,7 +32,8 @@ dependencies = [
     "python-lsp-server==1.12.2",
     "multiprocess==0.70.18",
     "Levenshtein==0.27.3",
-    "webpush==1.0.5"
+    "webpush==1.0.5",
+    "mashumaro==3.23"
 ]
 
 keywords = ["process control", "process control system", "P code", "P-code", "chemical engineering", "SCADA", "PCS"]

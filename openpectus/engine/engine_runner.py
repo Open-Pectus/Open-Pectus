@@ -7,6 +7,7 @@ import time
 from typing import Awaitable, Callable, Literal
 
 from openpectus.engine.engine_message_builder import EngineMessageBuilder
+from openpectus.lang.exec.errors import CrashError
 from openpectus.lang.exec.events import EventEmitter, EventListener, RunStateChange
 from openpectus.protocol.engine_dispatcher import EngineDispatcher
 import openpectus.protocol.engine_messages as EM
@@ -75,6 +76,7 @@ class EngineRunner(EventListener):
         self._timer = AsyncTimer(0.1, self._tick)
         self._first_steady_state = True
         self._loop = loop
+        self._crash_error: CrashError | None = None
 
         emitter.add_listener(self)
 
@@ -91,12 +93,18 @@ class EngineRunner(EventListener):
                 f'message_builder={self._message_builder}, loop={self._loop}, state="{self.state}")')
 
     def on_start(self, run_id: str):
-        super().on_start(run_id)
-        if True or self.state == "Connected" or self.state == "Reconnected":
+        # super().on_start(run_id) # should not be necessary - emit_on_start should do it
+        # if self._message_builder.engine._resumed_from_crash:
+        #     logger.warning("Skip run_started message for resumed run")
+        #     return
+        if self.state == "Connected" or self.state == "Reconnected":
             msg = self._message_builder.create_run_started_msg(run_id, time.time())
             asyncio.run_coroutine_threadsafe(self._post_async(msg), self._loop)
             msg = self._message_builder.create_wpn_run_started_msg()
             asyncio.run_coroutine_threadsafe(self._post_async(msg), self._loop)
+
+    # def on_crash_resume(self, run_id: str):
+    #     return super().on_crash_resume(run_id)
 
     def on_stop(self):
         assert self.run_id is not None
@@ -128,6 +136,9 @@ class EngineRunner(EventListener):
     def on_method_error(self, exception):
         msg = self._message_builder.create_wpn_method_error_msg()
         asyncio.run_coroutine_threadsafe(self._post_async(msg), self._loop)
+        if isinstance(exception, CrashError):
+            self._crash_error = exception
+            asyncio.run_coroutine_threadsafe(self.shutdown(), self._loop)
 
     def on_connection_status_change(self, status):
         msg = self._message_builder.create_wpn_network_error_msg()
@@ -144,6 +155,9 @@ class EngineRunner(EventListener):
             await asyncio.sleep(0.2)
         self._timer.stop()
         await self._timer._task
+
+        if self._crash_error is not None:
+            raise self._crash_error
 
     async def _connect_async(self):
         if self.state == "Stopped":
@@ -351,6 +365,7 @@ class EngineRunner(EventListener):
 
     async def _on_connection_established(self):
         await self._post_async(self._message_builder.create_uod_info())
+        await self._post_async(self._message_builder.create_method_msg())
 
     async def _on_connected(self):
         logger.debug("on_connected")

@@ -356,6 +356,15 @@ class Method(Dto):
             last_author=method.last_author
         )
 
+    @staticmethod
+    def from_pcode(pcode: str, version=0) -> Method:
+        return Method(
+            lines=[MethodLine(id=str(i+1), content=content) for i, content in enumerate(pcode.splitlines())],
+            tags="",
+            version=version,
+            last_author="TEST"
+        )
+
 
 class MethodVersion(Dto):
     version: int

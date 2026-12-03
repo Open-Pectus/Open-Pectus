@@ -77,3 +77,9 @@ class InterpretationInternalError(InterpretationError):
 class MethodEditError(Exception):
     def __init__(self, message: str):
         super().__init__(message)
+
+
+class CrashError(Exception):
+    """ When raised, causes Engine to crash. Used to simulate a real engine crash. """
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
