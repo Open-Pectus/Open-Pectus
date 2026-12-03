@@ -75,7 +75,7 @@ def fetch_simulated_tags(engine_id: str) -> list[str]:
 
 
 def build_tags(uod_def: ProMdl.UodDefinition) -> TagValueCollection:
-    return TagValueCollection([TagValue(name=t.name, unit=t.unit) for t in uod_def.tags])
+    return TagValueCollection.create([TagValue(name=t.name, unit=t.unit) for t in uod_def.tags])
 
 
 def build_commands(uod_def: ProMdl.UodDefinition) -> CommandCollection:

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from dataclasses import asdict, dataclass, field
 import time
 from enum import StrEnum, auto
-from typing import Any, Callable, Iterable, Set
+from typing import Any, Callable, Iterable, Literal, Set
 import decimal
+
+from mashumaro import pass_through
+from mashumaro.mixins.json import DataClassJSONMixin
 
 from openpectus.lang.exec.elementstate import ElementKey, ElementState, HasElementState
 from openpectus.lang.exec.events import EventListener
@@ -54,7 +58,24 @@ def format_time_as_clock(value: float) -> str:
     tm = date.time()
     return f"{tm.hour:02}:{tm.minute:02}:{tm.second:02}"
 
+def difference_abs_close(a: float | decimal.Decimal, b: float | decimal.Decimal, magnitude: int) -> bool:
+    if (isinstance(a, float) and isinstance(b, float)) or (isinstance(a, decimal.Decimal) and isinstance(b, decimal.Decimal)):
+        diff = abs(a-b)  # pyright: ignore[reportOperatorIssue]
+        return diff <= 10 ** -magnitude
+    else:
+        return False
 
+def difference_rel_close(a: float | decimal.Decimal, b: float | decimal.Decimal, percentage: float) -> bool:
+    if isinstance(a, float) and isinstance(b, float):
+        diff = abs(a-b)
+        scale = max(abs(a), abs(b))
+        return diff <= (percentage / 100) * scale
+    elif isinstance(a, decimal.Decimal) and isinstance(b, decimal.Decimal):
+        diff = abs(a-b)
+        scale = max(abs(a), abs(b))
+        return diff <= (decimal.Decimal(percentage) / 100) * scale
+    else:
+        return False
 class ChangeListener:
     """ Collects named changes. Used by engine to track tag changes """
 
@@ -295,7 +316,7 @@ class TagCollection(ChangeSubject, ChangeListener, Iterable[Tag]):
         return f'{self.__class__.__name__}(tags={values})'
 
     def as_readonly(self) -> TagValueCollection:
-        return TagValueCollection([t.as_readonly() for t in self.tags.values()])
+        return TagValueCollection.create([t.as_readonly() for t in self.tags.values()])
 
     # propagate tag changes to collection changes
     def notify_change(self, elm: str):
@@ -363,61 +384,109 @@ class TagCollection(ChangeSubject, ChangeListener, Iterable[Tag]):
         return tags
 
 
-class TagValue:
+@dataclass
+class TagValue(DataClassJSONMixin):
     """ Read-only and immutable representation of a tag value. """
 
-    def __init__(
-            self,
-            name: str,
-            tick_time: float = 0.0,
-            value: TagValueType = None,
-            value_formatted: str | None = None,
-            unit: str | None = None,
-            direction: TagDirection = TagDirection.Unspecified,
-            simulated: bool | None = None
-    ):
-        if name is None or name.strip() == '':
-            raise ValueError("name is None or empty")
+    name: str
+    tick_time: float = 0.0
+    value: TagValueType = field(
+        default=None,
+        metadata={
+            "serialize": pass_through,
+            "deserialize": pass_through,
+        }
+    )
+    value_formatted: str | None = None
+    unit: str | None = None
+    direction: TagDirection = TagDirection.Unspecified
+    simulated: bool | None = None
 
-        self.name = name
-        self.tick_time = tick_time
-        self.value = value
-        self.value_formatted = value_formatted
-        self.unit = unit
-        self.direction = direction
-        self.simulated = simulated
+    @classmethod
+    def __pre_deserialize__(cls, data: dict[str, Any]) -> dict[str, Any]:
+        if "d" not in data:
+            raise ValueError("Cannot deserialize without a discriminator")
+        discriminator = data["d"]
+        if discriminator == "NoneType":
+            pass
+        elif discriminator == "str":
+            pass
+        elif discriminator == "int":
+            pass
+        elif discriminator == "float":
+            pass
+        elif discriminator == "Decimal":
+            data["value"] = decimal.Decimal(data["value"])
+        else:
+            raise ValueError(f"Unknown TagValue discriminator value: '{data["value"]}'")
+        return data
+
+    @classmethod
+    def __post_deserialize__(cls, obj: TagValue) -> TagValue:
+        #obj.value = max(0, min(100, obj.value))
+        return obj
+
+    def __pre_serialize__(self) -> TagValue:
+        return self
+
+    def __post_serialize__(self, data: dict[str, Any]) -> dict[str, Any]:
+        discriminator = str(type(self.value).__name__)
+        if discriminator == "SystemStateEnum":
+            discriminator = "str"
+        data["d"] = discriminator
+        if discriminator == "Decimal":
+            data["value"] = str(data["value"])
+        return data
 
     def __str__(self) -> str:
-        return f'{self.__class__.__name__}(name="{self.name}", value="{self.value}")'
+        return f'{self.__class__.__name__}(name="{self.name}", value="{self.value}", value_type="{type(self.value).__name__}")'
 
     def clone(self) -> TagValue:
         return TagValue(
-            self.name,
-            self.tick_time,
-            self.value,
-            self.value_formatted,
-            self.unit,
-            self.direction,
-            self.simulated
-        )
+            name=self.name, tick_time=self.tick_time, value=self.value, value_formatted=self.value_formatted,
+            unit=self.unit, direction=self.direction, simulated=self.simulated)
 
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, TagValue):
+            return False
+        if value is self:
+            return True
+        if self.name != value.name or self.tick_time != value.tick_time or self.unit != value.unit \
+                or self.direction != value.direction or self.simulated != value.simulated:
+            return False
 
+        # check whether the only difference is a rounding error
+        if self.value is None or isinstance(self.value, (int, str)):
+            return self.value == value.value  # no rounding error possible for None, int and str
+        if value.value is None or isinstance(value.value, (int, str)):
+            return False  # same for value
+
+        # value is identical except for numerical difference in a float or Decimal
+        # if the relative difference is less than 1ppm we consider the values equal
+        if difference_rel_close(self.value, value.value, 0.0001):
+            return True
+        return False
+
+@dataclass
 class TagValueCollection(Iterable[TagValue]):
     """ Represents a read-only and immutable dictionary of tag values. """
 
-    def __init__(self, values: Iterable[TagValue]) -> None:
-        super().__init__()
-        self._tag_values: dict[str, TagValue] = {}
+    _tag_values: dict[str, TagValue] = field(default_factory=dict)
+
+    @staticmethod
+    def empty() -> TagValueCollection:
+        return TagValueCollection()
+
+    @staticmethod
+    def create(values: Iterable[TagValue]) -> TagValueCollection:
+        coll = TagValueCollection()
         for v in values:
-            self._add(v)
+            coll._add(v)
+        return coll
 
     def __str__(self) -> str:
         values = [str(value) for value in self._tag_values.values()]
         return f'{self.__class__.__name__}(_tag_values={values})'
-
-    @staticmethod
-    def empty() -> TagValueCollection:
-        return TagValueCollection([])
 
     @property
     def names(self) -> list[str]:
@@ -448,11 +517,12 @@ class TagValueCollection(Iterable[TagValue]):
     def __len__(self) -> int:
         return len(self._tag_values)
 
+    # TODO remove - seems unused
     def to_list(self) -> list[TagValue]:
         return [v for v in self._tag_values.values()]
 
     def clone(self) -> TagValueCollection:
-        return TagValueCollection([v.clone() for v in self])
+        return TagValueCollection.create([v.clone() for v in self])
 
 
 def create_system_tags() -> "TagCollection":

@@ -1,9 +1,13 @@
 from __future__ import annotations
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import asdict, dataclass, field, is_dataclass
 from datetime import datetime
 
 import difflib
 import logging
+from typing import Any
+
+from mashumaro import field_options
+from mashumaro.types import SerializationStrategy
 
 from openpectus.lang.exec.visitor import NodeGenerator
 import openpectus.lang.model.ast as p
@@ -172,15 +176,22 @@ class Interrupt:
 @dataclass
 class InterruptState:
     node_id: str
-#    sep: Sep
+    path: str
 
+class NodeStateStrategy(SerializationStrategy):
+    def serialize(self, value: p.NodeState) -> dict[str, Any]:
+        return {k: v for k, v in value.items()}
+
+    def deserialize(self, value: dict[str, Any]) -> p.NodeState:
+        return value  # type: ignore - NodeState is a TypedDict which is just a dict at runtime
 
 @dataclass
 class InterpreterState:
-    export_date: datetime
+    export_date_iso: str
     method: ParserMethod  # Method in opruntime - not sure whether to use ParserMethod or Method
-    tree_state: dict[str, p.NodeState]
-    main_sep: SePath
+    tree_state: dict[str, p.NodeState] = field(
+        metadata=field_options(serialization_strategy=NodeStateStrategy()))  # required for mashumaro to understand NodeState/TypedDict
+    main_path: str
     interrupt_states: list[InterruptState]
     macros_registered: list[str]
 
@@ -192,8 +203,8 @@ class InterpreterState:
         if include_export_date:
             result_lines.extend(
                 difflib.unified_diff(
-                    a=a.export_date.isoformat(),
-                    b=b.export_date.isoformat(),
+                    a=a.export_date_iso,
+                    b=b.export_date_iso,
                     n=0
                 ))
 
@@ -217,6 +228,7 @@ class InterpreterState:
         with open(out_filepath, 'w') as f:
             f.write(html)
 
+
 def _serialize(obj) -> str:
     """ Serialize data for debugging """
     import json
@@ -227,11 +239,8 @@ def _serialize(obj) -> str:
             return list(obj)
         elif isinstance(obj, datetime):
             return obj.isoformat()
-        elif isinstance(obj, ParserMethod):
-            return obj.as_json()
         elif is_dataclass(obj):
             return asdict(obj)   # type: ignore
         raise TypeError("Type %s is not serializable" % type(obj))
 
     return json.dumps(obj, default=serialize_dict_values, indent=4)
-

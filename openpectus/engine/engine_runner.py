@@ -93,12 +93,18 @@ class EngineRunner(EventListener):
                 f'message_builder={self._message_builder}, loop={self._loop}, state="{self.state}")')
 
     def on_start(self, run_id: str):
-        super().on_start(run_id)
-        if True or self.state == "Connected" or self.state == "Reconnected":
+        # super().on_start(run_id) # should not be necessary - emit_on_start should do it
+        # if self._message_builder.engine._resumed_from_crash:
+        #     logger.warning("Skip run_started message for resumed run")
+        #     return
+        if self.state == "Connected" or self.state == "Reconnected":
             msg = self._message_builder.create_run_started_msg(run_id, time.time())
             asyncio.run_coroutine_threadsafe(self._post_async(msg), self._loop)
             msg = self._message_builder.create_wpn_run_started_msg()
             asyncio.run_coroutine_threadsafe(self._post_async(msg), self._loop)
+
+    # def on_crash_resume(self, run_id: str):
+    #     return super().on_crash_resume(run_id)
 
     def on_stop(self):
         assert self.run_id is not None

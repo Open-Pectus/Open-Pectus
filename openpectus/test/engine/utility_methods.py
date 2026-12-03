@@ -5,6 +5,7 @@ from logging import LogRecord, Handler
 import time
 from typing import Callable, Generator, Literal
 
+from openpectus.engine.crash_recovery import CrashInfo
 from openpectus.engine.method_manager import MethodManager
 from openpectus.engine.models import EngineCommandEnum
 from openpectus.lang.exec.clock import WallClock
@@ -42,7 +43,7 @@ UodInstanceOrFactory = UnitOperationDefinitionBase | UodFactory
 RunCondition = Callable[[], bool]
 
 EventName = Literal[
-    "start", "stop", "block_start", "block_end",
+    "start", "crash_resume", "stop", "block_start", "block_end",
     "restart", "pause", "hold",
     "method_end", "method_edited"
 ]
@@ -71,10 +72,11 @@ FindInstructionState = Literal[
 class EngineTestRunner:
     """ Expose an interface of Engine similar to what is available in the frontend to tests. """
     def __init__(self, uod_argument: UodInstanceOrFactory, method: str | Mdl.Method = "", interval: float = 0.1, speed: float = 1.0,
+                 crash_info: CrashInfo | None = None,
                  fail_on_log_error=True,
                  raise_on_emit=False
-        ) -> None:
-        """ Create an engine test runner instance.
+                 ) -> None:
+        """ Create an engine test runner instance. See also `EngineTestRunner.from_crash()`.
 
         Args:
             method: Method to run. The format should be either raw pcode, numbered pcode or pre-parsed
@@ -83,19 +85,41 @@ class EngineTestRunner:
         self.method: str | Mdl.Method = method
         self.interval = interval
         self.speed = speed
+        self.crash_info: CrashInfo | None = crash_info
         self.error_log_handler = TestLogHandler(
             enabled=fail_on_log_error,
             auto_register=False,
             raise_on_emit=raise_on_emit
         )
 
-        logger.debug(f"Created engine test runner, speed: {self.speed:.2f}, interval: {(self.interval*1000):.2f}ms")
+        if crash_info is None:
+            logger.debug("Created engine test runner")
+        else:
+            logger.debug("Created engine test runner in crash resume mode")
+            logger.debug(f"Resuming from tick {crash_info.tick_number}, main path: {crash_info.interpreter_state.main_path}")
+
+    @staticmethod
+    def from_crash(
+        uod: UnitOperationDefinitionBase,
+        crash_info: CrashInfo,
+        fail_on_log_error=True,
+        raise_on_emit=False
+    ) -> EngineTestRunner:
+        return EngineTestRunner(
+            uod_argument=uod,
+            method="",
+            crash_info=crash_info,
+            fail_on_log_error=fail_on_log_error,
+            raise_on_emit=raise_on_emit
+        )
 
     @contextmanager
     def run(self) -> Generator[EngineTestInstance, None, None]:
         timing = EngineTiming(WallClock(), NullTimer(), self.interval, self.speed)
         uod = self.uod_factory()
         engine = Engine(uod, timing)
+        if self.crash_info is not None:
+            engine.resume_from_crash(self.crash_info)
         instance = EngineTestInstance(engine, self.method, timing)
         self.error_log_handler.register()
         try:
@@ -132,13 +156,14 @@ class EngineTestInstance(EventListener):
         self._initial_increment = self.timing.interval
 
         self.engine.run(skip_timer_start=True)
-        if isinstance(method, str):
-            if Mdl.Method.is_probably_numbered_pcode(method):
-                method = Mdl.Method.from_numbered_pcode(method)
-            else:
-                method = Mdl.Method.from_pcode(method)
+        if not engine._resumed_from_crash:
+            if isinstance(method, str):
+                if Mdl.Method.is_probably_numbered_pcode(method):
+                    method = Mdl.Method.from_numbered_pcode(method)
+                else:
+                    method = Mdl.Method.from_pcode(method)
 
-        self.engine.set_method(method)
+            self.engine.set_method(method)
 
         self._search_index = 0
         # register as listener for lifetime events, so these events can be awaited in the tests
@@ -155,10 +180,14 @@ class EngineTestInstance(EventListener):
 
     def start_run(self):
         """ Start a run making the runner ready for normal operation. """
-        assert self.engine._tick_number == -1
+        tick_no = self.engine._tick_number
+        if not self.engine._resumed_from_crash:
+            assert tick_no == -1
         self.start()
         self.run_ticks(1)
-        assert self.engine._tick_number == 0
+        assert self.engine._tick_number == tick_no + 1
+        if self.engine._resumed_from_crash:
+            self.engine.schedule_execution("Unpause")
 
     def add_event_listener(self, listener: EventListener):
         self.engine.emitter.add_listener(listener)
@@ -467,6 +496,9 @@ class EngineTestInstance(EventListener):
         self._last_event = "start"
         self._scopes.clear()
 
+    def on_crash_resume(self, run_id: str):
+        self._last_event = "crash_resume"
+
     def on_block_start(self, block_info: BlockInfo):
         self._last_event = "block_start"
 
@@ -653,14 +685,8 @@ def print_runtime_records_alt(e: Engine, description: str = ""):
     table = e.interpreter.runtimeinfo.get_as_table_alt(description)
     print(table)
 
-def clear_log_config():
-    """ Remove any existing logging setup, eg. from logging.basicConfig()"""
-    for handler in logging.root.handlers[:]:
-        logging.root.removeHandler(handler)
-
 def configure_test_logger():
-    clear_log_config()
-    logging.basicConfig(format='%(name)s : %(levelname)-6s : %(message)s')
+    logging.basicConfig(format='%(name)s : %(levelname)-6s : %(message)s', force=True)
 
 
 def set_engine_debug_logging():

@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import asdict, dataclass, field
 import logging
 from enum import StrEnum, auto
-from typing import Callable, Dict
+from typing import Any, Callable, Dict
 import uuid
+
+from mashumaro import field_options
+from mashumaro.types import SerializationStrategy
 
 from openpectus.engine.commands import EngineCommand
 from openpectus.lang.exec.tags import TagValueCollection
@@ -22,6 +26,35 @@ def rjust(s: str | int, length=20) -> str:
         return str(s).rjust(length)
 
 
+class NullNodeStrategy(SerializationStrategy):
+    def serialize(self, value: p.NullNode) -> dict[str, str]:
+        return value.to_crash_json(None)
+
+    def deserialize(self, value: dict[str, str]) -> p.NullNode:
+        return p.NullNode.from_crash_json(value)
+
+class DictNullNodeStrategy(SerializationStrategy):
+    def serialize(self, value: dict[str, p.NullNode]) -> dict[str, dict[str, str]]:
+        return {k: v.to_crash_json(None) for k, v in value.items()}
+
+    def deserialize(self, value: dict[str, dict[str, str]]) -> dict[str, p.NullNode]:
+        return {k: p.NullNode.from_crash_json(v) for k, v in value.items()}
+
+class DictSkipStrategy(SerializationStrategy):
+    def serialize(self, value: dict[str, Any]) -> dict[str, Any]:
+        return {}
+
+    def deserialize(self, value: dict[str, Any]) -> dict[str, Any]:
+        return {}
+
+class NodeSkipStrategy(SerializationStrategy):
+    def serialize(self, value: p.Node) -> None:
+        pass
+
+    def deserialize(self, value: dict[str, str]) -> None:
+        pass
+
+@dataclass
 class RuntimeInfo:
     """ Provides a log of the actions that take place during interpretation.
 
@@ -51,17 +84,29 @@ class RuntimeInfo:
       for different invocations (and instances) of the same command.
     """
 
-    def __init__(self) -> None:
-        self._records: list[RuntimeRecord] = []
-        self._node_record_map: Dict[str, int] = {}
-        """ maps node id to record index """
-        self._instance_record_map: Dict[str, int] = {}
-        """ maps instance_id to record index """
-        self._null_node_map: Dict[str, p.NullNode] = {}
-        """ maps node id to NullNode """
-        self._injected_node_map: Dict[str, p.Node] = {}
-        """ maps node id to injected nodes """
-        logger.info(f"RuntimeInfo instance {id(self)} created")
+    _records: list[RuntimeRecord] = field(default_factory=list)
+    _node_record_map: dict[str, int] = field(default_factory=dict)
+    """ maps node id to record index """
+    _instance_record_map: dict[str, int] = field(default_factory=dict)
+    """ maps instance_id to record index """
+    _null_node_map: dict[str, p.NullNode] = field(
+        default_factory=dict,
+        metadata=field_options(
+            serialization_strategy=DictNullNodeStrategy()
+        ))
+    """ maps node id to NullNode """
+    _injected_node_map: dict[str, p.Node] = field(
+        default_factory=dict,
+        metadata=field_options(
+            serialization_strategy=DictSkipStrategy()
+        ))
+    """ maps node id to injected nodes """
+
+    def get_null_node(self, node_id: str) -> p.NullNode | None:
+        return next((n for n in self._null_node_map.values() if n.id == node_id), None)
+
+    def get_injected_node(self, node_id: str) -> p.Node | None:
+        return next((n for n in self._injected_node_map.values() if n.id == node_id), None)
 
     def size(self):
         return len(self._records)
@@ -97,7 +142,7 @@ class RuntimeInfo:
         the instance_id.
         """
         runlog = RunLog()
-        runlog.id = self._get_runlog_id() or ""
+        runlog.id = ""  # TODO seems to be unused - should delete it
         for r in self.records_filtered:
             try:
                 items = self._get_record_runlog_items(r)
@@ -107,13 +152,6 @@ class RuntimeInfo:
                 raise
         runlog.items.sort(key=lambda item: item.start)
         return runlog
-
-    def _get_runlog_id(self) -> str | None:
-        return None
-        # TODO when was there ever a ProgramNode in the records??
-        # does not seem to be used. is transferred as id of the RunLogMsg which is sent to aggregator
-        # but seems to always be empty. So try to remove it
-        # if it checks out, remove the method as well
 
     def _get_record_runlog_items(self, r: RuntimeRecord) -> list[RunLogItem]:  # noqa C901
         if any(cls.is_class_of_name(r.node_class_name) for cls in
@@ -182,9 +220,9 @@ States:\n{states}""")
                 elif state.state_name == RuntimeRecordStateEnum.Forced:
                     item.state = RunLogItemState.Forced
                 elif state.state_name == RuntimeRecordStateEnum.UodCommandSet:
-                    command = state.command
+                    command = state.get_command()
                 elif state.state_name == RuntimeRecordStateEnum.InternalEngineCommandSet:
-                    command = state.command
+                    command = state.get_command()
                 elif state.state_name == RuntimeRecordStateEnum.AwaitingThreshold:
                     item.state = RunLogItemState.AwaitingThreshold
 
@@ -407,7 +445,7 @@ States:\n{states}""")
             end = rjust(r.visit_end_tick if r.visit_end_tick > -1 else "-", 5)
             lines.append(f"{line}   {rjust(r.visit_start_tick, 5)}   {end}   {name}   {node_name}")
             for st in r.states:
-                st_line = f"       {st.instance_id}  {st.state_name}  {st.state_tick}  {st.command}"
+                st_line = f"       {st.instance_id}  {st.state_name}  {st.state_tick}  {st.get_command()}"
                 lines.append(st_line)
         return "\n".join(lines)
 
@@ -423,7 +461,8 @@ States:\n{states}""")
         instance = RuntimeInfo()
         for r in self.records:
             # clone record and add the clone
-            # beware of the maps
+            # beware of the maps - seems crazy to copy these over and over but otherwise we have to manually patch the maps
+            # after adding each each record
             instance._null_node_map = copy.copy(self._null_node_map)
             instance._instance_record_map = copy.copy(self._instance_record_map)
             instance._injected_node_map = copy.copy(self._injected_node_map)
@@ -431,30 +470,61 @@ States:\n{states}""")
             instance._add_record(record)
         return instance
 
+    def to_crash_data(self) -> RuntimeInfo:
+        """ Pack data to prepare for serialization to the crash file """
+        # replace nodes with NullNode's - not sure that will work but maybe we can replace them back with with_edited_program
+        # the alternative is to serialize all nodes - we can't currently do that
+        # also note that NullNodes have empty position
+
+        instance = RuntimeInfo()
+        instance._null_node_map = copy.copy(self._null_node_map)
+        instance._instance_record_map = copy.copy(self._instance_record_map)
+
+        # convert injected nodes to Null nodes
+        # - injected nodes can't be used in a crash recovered run
+        # - if we want that, we would need to keep the pcode source of injected nodes so we could do something similar 
+        #   to .with_edited_node()
+        for k, node in self._injected_node_map.items():
+            instance._null_node_map[k] = p.NullNode.from_node(node)
+
+        for r in self.records:
+            # clone record and add the clone
+            # beware of the maps - seems crazy to copy these over and over but otherwise we have to manually patch the maps
+            # after adding each each record
+            record = r.to_crash_data()
+            # TODO filter unneeded states. for completed commands, we probably only need "started" and the end state
+            # should do this after the refactoring is done
+            instance._add_record(record)
+
+        assert len(instance.records) == len(self._records)
+        assert len(self._node_record_map) == len(self._node_record_map)
+        assert len(instance._null_node_map) == len(self._injected_node_map) + len(self._null_node_map)
+
+        return instance
+
+    def initialize_crash_data(self):
+        """ Unpack data from crash data serialization """
+        # TODO handle commands, NullNodes, injected nodes
+        # There may not be anything to do if commands are restore using element state
+        pass
+
+@dataclass
 class RuntimeRecord:
-    def __init__(
-            self,
-            node_id: str,
-            name: str | None,
-            node_class_name: str
-            ) -> None:
-        """ Create new node.
+    node_id: str
+    name: str | None
+    node_class_name: str
 
-        Note: Changes to node fields must be mirrored in clone() and with_edited_program(). """
-        self.node_id: str = node_id
-        self.name: str | None = name
-        self.node_class_name: str = node_class_name
-        self.visit_start_time: float = -1.0
-        self.visit_start_tick: int = -1
-        self.visit_end_time: float = -1.0
-        self.visit_end_tick: int = -1
+    visit_start_time: float = -1.0
+    visit_start_tick: int = -1
+    visit_end_time: float = -1.0
+    visit_end_tick: int = -1
 
-        self.states: list[RuntimeRecordState] = []
-        self.start_values: TagValueCollection | None = None
-        self.end_values: TagValueCollection | None = None
+    states: list[RuntimeRecordState] = field(default_factory=list)
+    start_values: TagValueCollection | None = None
+    end_values: TagValueCollection | None = None
 
-        self.progress: float | None = None
-        """ Used for progress for interpreter commands that don't have an command instance """
+    progress: float | None = None
+    """ Used for progress for interpreter commands that don't have an command instance """
 
     @staticmethod
     def from_node(node: p.Node) -> RuntimeRecord:
@@ -503,7 +573,7 @@ class RuntimeRecord:
                    command: EngineCommand | None = None
                    ):
         record_state = RuntimeRecordState(instance_id, state, time, tick, state_values)
-        record_state.command = command
+        record_state.set_command(command)
         record_state.update_from_node(node)
 
         # Consider a modified node, eg. after an edit-after-error where arguments may have changed.
@@ -550,7 +620,15 @@ class RuntimeRecord:
         instance.progress = self.progress
         return instance
 
+    def to_crash_data(self) -> RuntimeRecord:
+        instance = self.clone()
+        # for state in instance.states:
+        #     if state.get_command() is not None:
+        #         state.set_command(None)
+        #         delattr(state, "command")
+        return instance
 
+    # TODO possibly modify this to also replace NullNode's with program nodes to help deserializing crash info
     def with_edited_node(self, program: p.ProgramNode, info: RuntimeInfo) -> RuntimeRecord:
         """ Clones the record, updates the node to the matching node in the new program and returns the clone """
         instance = self.clone()
@@ -561,9 +639,9 @@ class RuntimeRecord:
             if new_node is None:
                 logger.debug(f"Record has node_id {self.node_id} which is not present in then edited program")
                 logger.debug(f"Record node_class_name: {self.node_class_name}")
-                null_node = next((n for n in info._null_node_map.values() if n.id == self.node_id), None)
+                null_node = info.get_null_node(self.node_id)
                 if null_node is None:
-                    injected_node = next((n for n in info._injected_node_map.values() if n.id == self.node_id), None)
+                    injected_node = info.get_injected_node(self.node_id)
                     if injected_node is None:
                         logger.warning(f"Node id {self.node_id} not accounted for when creating new record")
                     else:
@@ -574,29 +652,28 @@ class RuntimeRecord:
                         logger.warning(f"Unexpected null node found: {null_node}, ")
         return instance
 
+@dataclass
 class RuntimeRecordState:
-    def __init__(
-            self,
-            instance_id: str,
-            state: RuntimeRecordStateEnum,
-            time: float, tick: int,
-            values: TagValueCollection | None
-    ) -> None:
-        self.instance_id: str = instance_id
-        self.state_name: RuntimeRecordStateEnum = state
-        self.state_time: float = time
-        self.state_tick: int = tick
-        self.values: TagValueCollection | None = values
-        self.command: EngineCommand | None = None
+    instance_id: str
+    state_name: RuntimeRecordStateEnum
+    state_time: float
+    state_tick: int
+    values: TagValueCollection | None
+    #command: EngineCommand | None = field(default=None, metadata={"skip_serialization": True, "serialize": "omit"})
+    name: str = ""
+    instruction_name: str = ""
+    arguments: str = ""
+    position_line: int = -1
+    cancellable: bool = False
+    cancelled: bool = False
+    forcible: bool = False
+    forced: bool = False
 
-        self.name: str = ""
-        self.instruction_name: str = ""
-        self.arguments: str = ""
-        self.position_line: int = -1
-        self.cancellable: bool = False
-        self.cancelled: bool = False
-        self.forcible: bool = False
-        self.forced: bool = False
+    def get_command(self) -> EngineCommand | None:
+        return getattr(self, "command", None)
+
+    def set_command(self, command: EngineCommand | None):
+        return setattr(self, "command", command)
 
     def update_from_node(self, node: p.Node):
         """ Update the record state's values from node """
@@ -617,12 +694,9 @@ class RuntimeRecordState:
         return self.__str__()
 
     def clone(self) -> RuntimeRecordState:
-        """ Note: command and command_exec_id are copied from existing state. These reference
-        command objects outside or RuntimeInfo. """
         values = None if self.values is None else self.values.clone()
-        # TODO HMM - should we reuse instance_id's?
         instance = RuntimeRecordState(self.instance_id, self.state_name, self.state_time, self.state_tick, values)
-        instance.command = self.command
+        #instance.command = self.command
         instance.name = self.name
         instance.instruction_name = self.instruction_name
         instance.arguments = self.arguments
@@ -632,7 +706,6 @@ class RuntimeRecordState:
         instance.forcible = self.forcible
         instance.forced = self.forced
         return instance
-
 
 class RuntimeRecordStateEnum(StrEnum):
     """ Defines the states runtime records can take """

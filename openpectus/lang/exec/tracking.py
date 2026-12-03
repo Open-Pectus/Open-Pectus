@@ -86,12 +86,12 @@ class Tracking():
             register(child_node)
 
     def get_known_node_by_id(self, node_id: str) -> p.Node | None:
-        if node_id in self.runtimeinfo._null_node_map.keys():
-            return self.runtimeinfo._null_node_map[node_id]
-        elif node_id in self.runtimeinfo._injected_node_map.keys():
-            return self.runtimeinfo._injected_node_map[node_id]
-        else:
-            return self.node_accessor(node_id)
+        n = self.runtimeinfo.get_null_node(node_id)
+        if n is None:
+            n = self.runtimeinfo.get_injected_node(node_id)
+        if n is None:
+            n = self.node_accessor(node_id)
+        return n
 
     def get_record_by_instance_id(self, instance_id: str) -> RuntimeRecord | None:
         return self.runtimeinfo.get_record_by_instance(instance_id)
@@ -110,8 +110,9 @@ class Tracking():
         if record is not None:
             states = record.get_states_by_instance(instance_id)
             for state in states:
-                if state.command is not None:
-                    return state.command
+                cmd = state.get_command()
+                if cmd is not None:
+                    return cmd
 
     def mark_started(self, instance: CommandRequest | EngineCommand | p.Node):
         if self.silently_skip(instance):

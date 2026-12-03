@@ -1,6 +1,6 @@
 from __future__ import annotations
 from logging import Logger
-from typing import Callable, Self, Sequence, Type, TypeVar, TypedDict
+from typing import Any, Callable, Self, Sequence, Type, TypeVar, TypedDict
 
 
 class Position:
@@ -991,3 +991,22 @@ class NullNode(Node):
     def __str__(self):
         return f"{self.__class__.__name__}(command_name='{self.command_name}', " + \
             f"arguments={self.arguments}, id='{self.id}')"
+
+    def to_json(self) -> dict[str, Any]:
+        return {"id": self.id, "command_name": self.command_name}
+
+    def to_crash_json(self, serialize_fn) -> dict[str, Any]:
+        return {"id": self.id, "command_name": self.command_name, "_type": "NullNode"}
+
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, NullNode):
+            return False
+        return self.__dict__ == self.__dict__
+
+    @staticmethod
+    def from_crash_json(json_val: dict[str, Any]) -> NullNode:
+        return NullNode(id=json_val["id"], command_name=json_val["command_name"])
+
+    @staticmethod
+    def from_node(node: Node) -> NullNode:
+        return NullNode(node.id, node.instruction_name)

@@ -1,9 +1,8 @@
 from __future__ import annotations
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import difflib
 import logging
 import re
-from typing import Any
 
 from openpectus.lang.model.ast import NodeIdGenerator, Position
 import openpectus.lang.model.ast as p
@@ -26,13 +25,10 @@ class ParserMethodLine:
     id: str
     content: str
 
-
+@dataclass
 class ParserMethod:
-    def __init__(self, lines: list[ParserMethodLine], version=0):
-        self.version = version
-        self.lines: list[ParserMethodLine] = lines
-        # TODO add version and author - we should keep a version number so we can easily detect
-        # multiple concurrent editors and bail out quick in that case
+    version: int
+    lines: list[ParserMethodLine]
 
     def __str__(self) -> str:
         lines = [str(line) for line in self.lines]
@@ -40,10 +36,10 @@ class ParserMethod:
 
     @staticmethod
     def empty() -> ParserMethod:
-        return ParserMethod(lines=[])
+        return ParserMethod(lines=[], version=0)
 
     def is_empty(self) -> bool:
-        return self.lines == 0
+        return len(self.lines) == 0
 
     @staticmethod
     def from_pcode(pcode: str) -> ParserMethod:
@@ -61,12 +57,6 @@ class ParserMethod:
     def as_numbered_pcode(self) -> str:
         pcode = '\n'.join([line.id + ' ' + line.content for line in self.lines])
         return pcode
-    
-    def as_json(self) -> dict[str, Any]:
-        return {
-            "version": self.version,
-            "lines": [asdict(line) for line in self.lines]
-        }
 
     @staticmethod
     def compare(a: ParserMethod, b: ParserMethod) -> list[str]:
