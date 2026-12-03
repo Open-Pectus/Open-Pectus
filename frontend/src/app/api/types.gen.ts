@@ -23,6 +23,10 @@ export type AuthConfig = {
     well_known_url?: string;
 };
 
+export type Body_update_method_tags = {
+    method_tags: string;
+};
+
 export type BuildInfo = {
     build_number: string;
     git_sha: string;
@@ -71,6 +75,7 @@ export type InProgress = {
 
 export type Method = {
     lines: Array<MethodLine>;
+    tags: string;
     version: number;
     last_author: string;
 };
@@ -104,6 +109,14 @@ export type NotificationTopic = 'run_start' | 'run_stop' | 'run_pause' | 'block_
 export type NotOnline = {
     state: "not_online";
     last_seen_date: string;
+};
+
+export type PersistedMethod = {
+    id: number;
+    tags: string;
+    save_timestamp: string;
+    method_content: string;
+    process_unit_name: string;
 };
 
 export type PlotAxis = {
@@ -236,6 +249,7 @@ export type RecentRun = {
     aggregator_computer_name: string;
     aggregator_version: string;
     contributors?: Array<Contributor>;
+    method_tags: string;
     readonly engine_name: string;
 };
 
@@ -339,6 +353,19 @@ export type GetPcodeTmGrammarData = {
 };
 
 export type GetPcodeTmGrammarResponse = (unknown);
+
+export type GetPersistedMethodsData = {
+    xIdentity?: string;
+};
+
+export type GetPersistedMethodsResponse = (Array<PersistedMethod>);
+
+export type DeletePersistedMethodData = {
+    persistedMethodId: number;
+    xIdentity?: string;
+};
+
+export type DeletePersistedMethodResponse = (unknown);
 
 export type GetUnitData = {
     unitId: string;
@@ -506,6 +533,7 @@ export type UnregisterActiveUserData = {
 export type UnregisterActiveUserResponse = (unknown);
 
 export type GetRecentRunsData = {
+    limit?: number;
     xIdentity?: string;
 };
 
@@ -566,6 +594,14 @@ export type GetRecentRunErrorLogData = {
 };
 
 export type GetRecentRunErrorLogResponse = (AggregatedErrorLog);
+
+export type UpdateMethodTagsData = {
+    requestBody: Body_update_method_tags;
+    runId: string;
+    xIdentity?: string;
+};
+
+export type UpdateMethodTagsResponse = (unknown);
 
 export type GetVersionResponse = (unknown);
 

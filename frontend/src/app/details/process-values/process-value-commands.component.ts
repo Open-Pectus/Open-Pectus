@@ -17,7 +17,7 @@ type FocusableCommandComponent = ProcessValueCommandButtonComponent | ProcessVal
   ],
   template: `
     <div tabindex="0" #container
-         class="absolute left-1/2 -translate-x-1/2 top-0.5 z-10 flex flex-col gap-3 p-3 bg-white border-4 border-sky-50 outline outline-1 outline-slate-500 rounded-md shadow-lg shadow-slate-500"
+         class="absolute left-1/2 -translate-x-1/2 top-0.5 z-10 flex flex-col gap-3 px-4 py-3 bg-white rounded-lg border-gray-400 border drop-shadow-2xl drop-shadow-gray-400"
          (blur)="onBlur($event)">
 
       @for (command of processValueCommands(); track command) {

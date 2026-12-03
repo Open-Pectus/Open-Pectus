@@ -1284,6 +1284,15 @@
         "operationId": "get_recent_runs",
         "parameters": [
           {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "title": "Limit"
+            }
+          },
+          {
             "name": "x-identity",
             "in": "header",
             "required": false,
@@ -1722,6 +1731,163 @@
                 "schema": {
                   "$ref": "#/components/schemas/AggregatedErrorLog"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recent_runs/{run_id}/method_tags": {
+      "post": {
+        "tags": [
+          "recent_runs"
+        ],
+        "summary": "Update Method Tags",
+        "operationId": "update_method_tags",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "x-identity",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_update_method_tags"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persisted_methods": {
+      "get": {
+        "tags": [
+          "persisted_method"
+        ],
+        "summary": "Get Persisted Methods",
+        "operationId": "get_persisted_methods",
+        "parameters": [
+          {
+            "name": "x-identity",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersistedMethod"
+                  },
+                  "title": "Response Get Persisted Methods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persisted_methods/{persisted_method_id}": {
+      "delete": {
+        "tags": [
+          "persisted_method"
+        ],
+        "summary": "Delete Persisted Method",
+        "operationId": "delete_persisted_method",
+        "parameters": [
+          {
+            "name": "persisted_method_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Persisted Method Id"
+            }
+          },
+          {
+            "name": "x-identity",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -2251,6 +2417,19 @@
         ],
         "title": "AuthConfig"
       },
+      "Body_update_method_tags": {
+        "properties": {
+          "method_tags": {
+            "type": "string",
+            "title": "Method Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method_tags"
+        ],
+        "title": "Body_update_method_tags"
+      },
       "BuildInfo": {
         "properties": {
           "build_number": {
@@ -2439,6 +2618,10 @@
             "type": "array",
             "title": "Lines"
           },
+          "tags": {
+            "type": "string",
+            "title": "Tags"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2451,6 +2634,7 @@
         "type": "object",
         "required": [
           "lines",
+          "tags",
           "version",
           "last_author"
         ],
@@ -2594,6 +2778,40 @@
           "network_errors"
         ],
         "title": "NotificationTopic"
+      },
+      "PersistedMethod": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "tags": {
+            "type": "string",
+            "title": "Tags"
+          },
+          "save_timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Save Timestamp"
+          },
+          "method_content": {
+            "type": "string",
+            "title": "Method Content"
+          },
+          "process_unit_name": {
+            "type": "string",
+            "title": "Process Unit Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tags",
+          "save_timestamp",
+          "method_content",
+          "process_unit_name"
+        ],
+        "title": "PersistedMethod"
       },
       "PlotAxis": {
         "properties": {
@@ -3161,6 +3379,10 @@
             "title": "Contributors",
             "default": []
           },
+          "method_tags": {
+            "type": "string",
+            "title": "Method Tags"
+          },
           "engine_name": {
             "type": "string",
             "title": "Engine Name",
@@ -3182,6 +3404,7 @@
           "engine_hardware_str",
           "aggregator_computer_name",
           "aggregator_version",
+          "method_tags",
           "engine_name"
         ],
         "title": "RecentRun",

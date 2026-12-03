@@ -7,9 +7,10 @@ import openpectus.aggregator.models as agg_mdl
 import webpush
 from openpectus import __version__
 from openpectus.aggregator.data.models import (
+    PersistedMethod,
     RecentEngine,
     ProcessValueType,
-    RecentRunErrorLog, RecentRunMethodAndState, RecentRun, PlotLogEntryValue,
+    RecentRunErrorLog, RecentRunMethodAndState, PersistedMethodState, RecentRun, PlotLogEntryValue,
     RecentRunPlotConfiguration, RecentRunRunLog,
     get_ProcessValueType_from_value,
     PlotLog, PlotLogEntry,
@@ -18,6 +19,7 @@ from openpectus.aggregator.data.models import (
 from openpectus.protocol.models import SystemTagName
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +46,8 @@ class PlotLogRepository(RepositoryBase):
         tags_to_store: set[str] = set()
         tags_to_store.update([reading.tag_name for reading in engine_data.readings])
         tags_to_store.update([color_region.process_value_name for color_region in engine_data.plot_configuration.color_regions])
-        tags_to_store.update([process_value_name_to_annotate for process_value_name_to_annotate in engine_data.plot_configuration.process_value_names_to_annotate])
+        tags_to_store.update([process_value_name_to_annotate for process_value_name_to_annotate in
+                              engine_data.plot_configuration.process_value_names_to_annotate])
         for sub_plot in engine_data.plot_configuration.sub_plots:
             for axis in sub_plot.axes:
                 for process_value_name in axis.process_value_names:
@@ -143,11 +146,13 @@ class RecentRunRepository(RepositoryBase):
         recent_run.required_roles = list(engine_data.required_roles)
         recent_run.archive = archive
         recent_run.archive_filename = archive_filename
+        recent_run.method_tags = engine_data.method.tags
 
         method_and_state = RecentRunMethodAndState()
         method_and_state.run_id = run_id
         method_and_state.method = engine_data.method
-        method_and_state.state = engine_data.method_state
+        method_and_state.state = PersistedMethodState.from_model(
+            engine_data.method_state)  # Defaults locked_line_ids and content_locked_line_ids to empty lists. This is okay since recent runs are read-only.
 
         plot_configuration = RecentRunPlotConfiguration()
         plot_configuration.run_id = run_id
@@ -177,10 +182,10 @@ class RecentRunRepository(RepositoryBase):
             .where(RecentRun.engine_id == engine_id)
         ).all()
 
-    def get_all(self) -> Iterable[RecentRun]:
-        return self.db_session.scalars(select(RecentRun)).all()
+    def get_all(self, limit: int | None = None) -> Iterable[RecentRun]:
+        return self.db_session.scalars(select(RecentRun).order_by(RecentRun.completed_date.desc()).limit(limit)).all()
 
-    def get_method_and_state_by_run_id(self, run_id: str):
+    def get_method_and_state_by_run_id(self, run_id: str) -> RecentRunMethodAndState | None:
         return self.db_session.scalar(select(RecentRunMethodAndState).where(RecentRunMethodAndState.run_id == run_id))
 
     def get_plot_configuration_by_run_id(self, run_id: str):
@@ -193,6 +198,18 @@ class RecentRunRepository(RepositoryBase):
 
     def get_error_log_by_run_id(self, run_id: str):
         return self.db_session.scalar(select(RecentRunErrorLog.error_log).where(RecentRunErrorLog.run_id == run_id))
+
+    def update_tags(self, run_id: str, method_tags: str) -> bool:
+        recent_run = self.get_by_run_id(run_id)
+        method_and_state = self.get_method_and_state_by_run_id(run_id)
+        if recent_run == None or method_and_state == None:
+            return False
+
+        recent_run.method_tags = method_tags
+        method_and_state.method.tags = method_tags
+        flag_modified(method_and_state, "method")  # see https://gist.github.com/imankulov/4051b7805ad737ace7d8de3d3f934d6b
+        self.db_session.commit()
+        return True
 
 
 class RecentEngineRepository(RepositoryBase):
@@ -277,4 +294,19 @@ class WebPushRepository(RepositoryBase):
 
     def delete_subscription(self, subscription: WebPushSubscription):
         self.db_session.delete(subscription)
+        self.db_session.commit()
+
+
+class PersistedMethodRepository(RepositoryBase):
+    def store_persisted_method(self, persisted_method: agg_mdl.PersistedMethod):
+        data_model = PersistedMethod().from_model(persisted_method)
+        self.db_session.add(data_model)
+        self.db_session.commit()
+
+    def get_persisted_methods_list(self) -> Sequence[PersistedMethod]:
+        return self.db_session.scalars(select(PersistedMethod)).all()
+
+    def delete_persisted_method(self, id: int):
+        to_delete = self.db_session.scalar(select(PersistedMethod).where(PersistedMethod.id == id))
+        self.db_session.delete(to_delete)
         self.db_session.commit()
