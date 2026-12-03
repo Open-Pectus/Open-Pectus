@@ -222,6 +222,7 @@ class RepositoryTest(unittest.TestCase):
         entity.engine_hardware_str = 'hardware'
         entity.aggregator_version = '0.0.1'
         entity.aggregator_computer_name = 'aggregator computer name'
+        entity.method_tags = ''
 
         entity_id = 0
 
@@ -259,6 +260,7 @@ class RepositoryTest(unittest.TestCase):
         entity.engine_hardware_str = 'hardware'
         entity.aggregator_version = '0.0.1'
         entity.aggregator_computer_name = 'aggregator computer name'
+        entity.method_tags = ''
 
         entity_id = 0
 
@@ -306,6 +308,7 @@ class RepositoryTest(unittest.TestCase):
         entity.engine_hardware_str = 'hardware'
         entity.aggregator_version = '0.0.1'
         entity.aggregator_computer_name = 'aggregator computer name'
+        entity.method_tags = ''
 
         with database.create_scope():
             session = database.scoped_session()
@@ -337,6 +340,7 @@ class RepositoryTest(unittest.TestCase):
         entity.engine_hardware_str = 'hardware'
         entity.aggregator_version = '0.0.1'
         entity.aggregator_computer_name = 'aggregator computer name'
+        entity.method_tags = ''
 
         entity_id = 0
         with database.create_scope():

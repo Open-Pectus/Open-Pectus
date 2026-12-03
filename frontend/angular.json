@@ -81,7 +81,8 @@
             ],
             "styles": [
               "src/styles.css",
-              "node_modules/@openng/ngx-toastr/toastr.css"
+              "node_modules/@openng/ngx-toastr/toastr.css",
+              "node_modules/@vscode/codicons/dist/codicon.css"
             ],
             "scripts": []
           },

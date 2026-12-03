@@ -1,13 +1,14 @@
-from typing import List
+from typing import List, Annotated
 
 import openpectus.aggregator.data.models as Db
 import openpectus.aggregator.models as Mdl
 import openpectus.aggregator.routers.dto as Dto
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Body
 from openpectus.aggregator.csv_generator import generate_csv_string
 from openpectus.aggregator.data import database
 from openpectus.aggregator.data.repository import PlotLogRepository, RecentRunRepository
 from openpectus.aggregator.routers.auth import UserRolesValue, has_access
+from pydantic.json_schema import SkipJsonSchema
 from starlette.status import HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND
 
 router = APIRouter(tags=["recent_runs"], prefix='/recent_runs')
@@ -24,9 +25,9 @@ def get_recent_run_or_fail(user_roles: UserRolesValue, run_id: str) -> Db.Recent
 
 
 @router.get("/", response_model_exclude_none=True)
-def get_recent_runs(user_roles: UserRolesValue) -> List[Dto.RecentRun]:
+def get_recent_runs(user_roles: UserRolesValue, limit: int | SkipJsonSchema[None] = None) -> List[Dto.RecentRun]:
     repo = RecentRunRepository(database.scoped_session())
-    return list(map(Dto.RecentRun.model_validate, filter(lambda rr: has_access(rr, user_roles), repo.get_all())))
+    return list(map(Dto.RecentRun.model_validate, filter(lambda rr: has_access(rr, user_roles), repo.get_all(limit))))
 
 
 @router.get("/{run_id}", response_model_exclude_none=True)
@@ -107,3 +108,11 @@ def get_recent_run_error_log(user_roles: UserRolesValue, run_id: str) -> Dto.Agg
     if error_log is None:
         raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail='Error Log not found')
     return Dto.AggregatedErrorLog.from_model(Mdl.AggregatedErrorLog.model_validate(error_log))
+
+
+@router.post('/{run_id}/method_tags', response_model_exclude_none=True)
+async def update_method_tags(run_id: str, method_tags: Annotated[str, Body(embed=True)]):
+    repo = RecentRunRepository(database.scoped_session())
+    result = repo.update_tags(run_id, method_tags)
+    if not result:
+        raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail='Recent Run or its Method not found')

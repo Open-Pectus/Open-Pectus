@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { ProcessValueCommand } from '../../api';
 import { CollapsibleElementComponent } from '../../shared/collapsible-element.component';
@@ -10,6 +10,7 @@ import { ProcessValuesActions } from './ngrx/process-values.actions';
 import { ProcessValueCommandsComponent } from './process-value-commands.component';
 import { PvAndPosition } from './process-value.component';
 import { ProcessValuesCategorizedComponent } from './process-values-categorized.component';
+import { PinProcessValuesPopoverComponent } from './pin-process-values-popover.component';
 
 @Component({
   selector: 'app-process-values',
@@ -18,16 +19,18 @@ import { ProcessValuesCategorizedComponent } from './process-values-categorized.
     CollapsibleElementComponent,
     ProcessValueCommandsComponent,
     ToggleButtonComponent,
-    ProcessValuesCategorizedComponent
+    ProcessValuesCategorizedComponent,
+    PinProcessValuesPopoverComponent
   ],
   template: `
     <app-collapsible-element [name]="'Process Values'" (collapseStateChanged)="collapsed = $event" [codiconName]="'codicon-dashboard'">
-      <app-toggle-button [label]="'All Process Values'" buttons [checked]="allProcessValues()"
+      <app-pin-process-values-popover buttons [processValues]="processValues()"
+                                      (changed)="onPinnedChanged($event)"></app-pin-process-values-popover>
+      <app-toggle-button [label]="'All'" buttons [checked]="allProcessValues()"
                          (changed)="onToggleAllProcessValues($event)"/>
-
       @if (!collapsed) {
         <div class="py-2 px-1 lg:px-2" content>
-          <app-process-values-categorized [processValues]="processValues()"
+          <app-process-values-categorized [processValues]="processValues()" [pinnedProcessValues]="pinnedProcessValues()"
                                           (openCommands)="onOpenCommands($event)"/>
         </div>
       }
@@ -47,8 +50,12 @@ export class ProcessValuesComponent implements OnInit, OnDestroy {
   protected pvAndPositionForPopover?: PvAndPosition;
   protected collapsed = false;
   private store = inject(Store);
-  allProcessValues = this.store.selectSignal(DetailsSelectors.allProcessValues);
-  processValues = this.store.selectSignal(DetailsSelectors.processValues);
+  protected readonly allProcessValues = this.store.selectSignal(DetailsSelectors.allProcessValues);
+  protected readonly processValues = this.store.selectSignal(DetailsSelectors.processValues);
+  protected readonly pinnedProcessValueNames = signal<string[]>([]);
+  protected readonly pinnedProcessValues = computed(() => {
+    return this.processValues().filter(processValue => this.pinnedProcessValueNames().includes(processValue.name));
+  });
 
   ngOnInit() {
     this.store.dispatch(ProcessValuesActions.processValuesComponentInitialized());
@@ -74,5 +81,9 @@ export class ProcessValuesComponent implements OnInit, OnDestroy {
     if(UtilMethods.isMobile) pvAndPosition.position.x = window.innerWidth / 2;
     this.pvAndPositionForPopover = pvAndPosition;
     this.showCommands = true;
+  }
+
+  protected onPinnedChanged(checkedNames: string[]) {
+    this.pinnedProcessValueNames.set(checkedNames);
   }
 }

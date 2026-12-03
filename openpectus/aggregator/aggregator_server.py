@@ -12,7 +12,7 @@ from openpectus.aggregator.data import database
 from openpectus.aggregator.deps import _create_aggregator
 from openpectus.aggregator.exceptions import AggregatorCallerException, AggregatorInternalException
 from openpectus.aggregator.frontend_publisher import FrontendPublisher
-from openpectus.aggregator.routers import process_unit, recent_runs, auth, version, lsp, webpush
+from openpectus.aggregator.routers import process_unit, recent_runs, auth, version, lsp, webpush, persisted_method
 from openpectus.aggregator.routers.auth import UserRolesDependency
 from openpectus.aggregator.spa import SinglePageApplication
 from openpectus.aggregator.webpush_publisher import WebPushPublisher
@@ -70,6 +70,7 @@ class AggregatorServer:
                                lifespan=self.lifespan)
         self.fastapi.include_router(process_unit.router, prefix=api_prefix, dependencies=[UserRolesDependency])
         self.fastapi.include_router(recent_runs.router, prefix=api_prefix, dependencies=[UserRolesDependency])
+        self.fastapi.include_router(persisted_method.router, prefix=api_prefix, dependencies=[UserRolesDependency])
         self.fastapi.include_router(lsp.router, prefix=api_prefix)
         self.fastapi.include_router(auth.router, prefix="/auth")
         self.fastapi.include_router(webpush.router, prefix=api_prefix)

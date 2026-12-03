@@ -335,6 +335,7 @@ class MethodLine(Dto):
 
 class Method(Dto):
     lines: list[MethodLine]
+    tags: str
     version: int
     last_author: str
 
@@ -344,12 +345,13 @@ class Method(Dto):
 
     @staticmethod
     def empty() -> Method:
-        return Method(lines=[], version=0, last_author='')
+        return Method(lines=[], tags='', version=0, last_author='')
 
     @staticmethod
     def from_model(method: Mdl.Method) -> Method:
         return Method(
             lines=[MethodLine(id=line.id, content=line.content) for line in method.lines],
+            tags=method.tags,
             version=method.version,
             last_author=method.last_author
         )
@@ -498,6 +500,7 @@ class RecentRun(Dto):
     aggregator_computer_name: str
     aggregator_version: str
     contributors: list[Contributor] = []
+    method_tags: str
 
     @computed_field
     @property
@@ -616,3 +619,31 @@ class WebPushNotificationPreferences(Dto):
     scope: NotificationScope
     topics: list[NotificationTopic]
     process_units: list[str]
+
+
+class PersistedMethod(Dto):
+    id: int
+    tags: str
+    save_timestamp: datetime
+    method_content: str
+    process_unit_name: str
+
+    @staticmethod
+    def from_model(model: Mdl.PersistedMethod) -> PersistedMethod:
+        return PersistedMethod(
+            id=model.id,
+            tags=model.tags,
+            save_timestamp=model.save_timestamp,
+            method_content=model.method_content,
+            process_unit_name=model.process_unit_name,
+        )
+
+    def to_model(self) -> Mdl.PersistedMethod:
+        return Mdl.PersistedMethod(
+            id=self.id,
+            tags=self.tags,
+            save_timestamp=self.save_timestamp,
+            method_content=self.method_content,
+            process_unit_name=self.process_unit_name,
+            required_roles=set(),
+        )

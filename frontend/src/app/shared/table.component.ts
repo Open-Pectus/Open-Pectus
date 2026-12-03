@@ -28,7 +28,8 @@ export interface DefaultTableSort<T> {
     <div class="bg-stone-100 rounded-md shadow-lg overflow-hidden">
       <table class="w-full table-fixed border-collapse">
         <thead>
-        <tr class="bg-slate-600 text-white cursor-pointer select-none">
+        <tr class="bg-slate-600 text-white cursor-pointer select-none" [class.bg-gray-100!]="lightHeader()"
+            [class.text-slate-800!]="lightHeader()">
           @for (column of columns(); track column) {
             <th class="px-3 py-2" (click)="setSortByColumn(column)">
               <span>{{ column.header }}</span>
@@ -46,7 +47,8 @@ export interface DefaultTableSort<T> {
         </thead>
         <tbody class="cursor-pointer">
           @for (row of data; track extractId()(row)) {
-            <tr class="border-y last-of-type:border-none border-gray-300" (click)="rowClicked.emit(row)">
+            <tr class="border-y last-of-type:border-none border-gray-300" [class.bg-blue-100!]="isRowSelected(row)"
+                (click)="rowClicked.emit(row)">
               @for (column of columns(); track column) {
                 <td class="text-center px-3 py-2">
                   {{ format(row[column.key], column) }}
@@ -62,7 +64,10 @@ export interface DefaultTableSort<T> {
 export class TableComponent<T> {
   readonly columns = input<TableColumn<T>[]>();
   readonly filter = input<string>();
-  extractId = input.required<(x: T) => string>();
+  readonly extractId = input.required<(x: T) => string | number>();
+  readonly dateFormat = input<string>();
+  readonly selectedRow = input<T>();
+  readonly lightHeader = input<boolean>(false);
   readonly rowClicked = output<T>();
   protected sortDir = TableSortDirection.Ascending;
   protected sortColumn?: TableColumn<T>;
@@ -96,9 +101,15 @@ export class TableComponent<T> {
   }
 
   format(value: T[keyof T], column: TableColumn<T>): string | T[keyof T] | undefined {
-    if(column.isDate) return this.datePipe.transform(this.toDate(value))?.toString();
+    if(column.isDate) return this.datePipe.transform(this.toDate(value), this.dateFormat())?.toString();
     if(column.transform !== undefined) return column.transform(value);
     return value;
+  }
+
+  protected isRowSelected(row: T) {
+    const selectedRow = this.selectedRow();
+    if(selectedRow === undefined) return false;
+    return this.extractId()(row) === this.extractId()(selectedRow);
   }
 
   setSortByColumn(column: TableColumn<T>) {
@@ -160,16 +171,19 @@ export class TableComponent<T> {
   }
 
   private filterData(data: T[] | undefined, filter: string) {
+    const splitFilter = filter.split(' ');
     return data?.filter(row => {
-      return this.columns()?.some(column => {
-        const value = row[column.key];
-        let stringValue = '';
-        if(column.isDate) {
-          stringValue = this.datePipe.transform(this.toDate(value)) ?? '';
-        } else if(typeof value === 'number' || typeof value === 'string' || Array.isArray(value)) {
-          stringValue = value.toString();
-        }
-        return stringValue.toUpperCase().includes(filter.toUpperCase());
+      return splitFilter.every(singleFilter => {
+        return this.columns()?.some(column => {
+          const value = row[column.key];
+          let stringValue = '';
+          if(column.isDate) {
+            stringValue = this.datePipe.transform(this.toDate(value), this.dateFormat()) ?? '';
+          } else if(typeof value === 'number' || typeof value === 'string' || Array.isArray(value)) {
+            stringValue = value.toString();
+          }
+          return stringValue.toUpperCase().includes(singleFilter.toUpperCase());
+        });
       });
     });
   }
