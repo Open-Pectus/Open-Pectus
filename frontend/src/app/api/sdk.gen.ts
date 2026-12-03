@@ -755,6 +755,7 @@ export class RecentRunsService {
     /**
      * Get Recent Runs
      * @param data The data for the request.
+     * @param data.limit
      * @param data.xIdentity
      * @returns RecentRun Successful Response
      * @throws ApiError
@@ -765,6 +766,9 @@ export class RecentRunsService {
             url: '/api/recent_runs/',
             headers: {
                 'x-identity': data.xIdentity
+            },
+            query: {
+                limit: data.limit
             },
             errors: {
                 422: 'Validation Error'
