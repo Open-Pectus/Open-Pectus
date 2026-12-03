@@ -9,7 +9,7 @@ import { ProcessValue } from '../../api';
       <span class="codicon codicon-pinned"></span>
       Pin
     </button>
-    <div popover="auto" id="pin-process-values" class="mt-2 px-4 py-3 rounded-lg border-gray-400 border drop-shadow-2xl drop-shadow-gray-400"
+    <div popover="auto" id="pin-process-values" class="mt-1.5 px-4 py-3 rounded-lg border-gray-400 border drop-shadow-2xl drop-shadow-gray-400"
          style="position-area: bottom span-left">
       <div class="flex flex-col">
         <h2 class="font-semibold mb-1">Pin process values:</h2>

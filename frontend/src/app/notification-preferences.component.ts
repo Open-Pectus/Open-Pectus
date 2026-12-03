@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -19,11 +19,10 @@ import { AsyncPipe } from '@angular/common';
   imports: [ReactiveFormsModule, MultiSelectComponent, AsyncPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button #bell class="codicon codicon-bell !text-xl" (click)="onBellClick()"></button>
+    <button #bell class="codicon codicon-bell text-xl!" popovertarget="notification-popover" (click)="onBellClick()"></button>
 
-    <div popover #popover
-         class="text-black bg-white border-slate-400 p-3.5 border rounded-lg m-0 shadow-lg shadow-slate-500 outline outline-4 outline-slate-300"
-         [style.top.px]="bellPosition.bottom" [style.left.px]="popoverLeft" [style.width.px]="popoverWidth">
+    <div popover #popover id="notification-popover" style="position-area: bottom span-left"
+         class="text-black bg-white px-4 py-3.5 rounded-lg m-0 mt-1.5 border-gray-400 border drop-shadow-2xl drop-shadow-gray-400">
       <label class="flex items-center gap-2">
         <input type="checkbox" [checked]="hasSubscription | async" class="w-5 h-5 accent-blue-500"
                (change)="onEnabledChanged($event)"> Notifications enabled (this device)
@@ -45,13 +44,13 @@ import { AsyncPipe } from '@angular/common';
           </label>
           @if (specificProcessUnitsSelected) {
             <app-multi-select class="ml-7 border-l pl-3.5 border-slate-400" [formControlName]="processUnitsControlName"
-                              [options]="processUnitOptions()" />
+                              [options]="processUnitOptions()"/>
           }
         </div>
 
         <div class="flex flex-col">
           <h1 class="font-bold mt-4 mb-0.5">Topics:</h1>
-          <app-multi-select [formControlName]="topicsControlName" [options]="topicOptions" />
+          <app-multi-select [formControlName]="topicsControlName" [options]="topicOptions"/>
         </div>
       </form>
       <button class="bg-green-300 py-1.5 px-2.5 rounded-md border-slate-400 absolute right-4 bottom-4" (click)="onTestNotificationClick()">
@@ -67,12 +66,7 @@ export class NotificationPreferencesComponent {
   private cdRef = inject(ChangeDetectorRef);
   private router = inject(Router);
 
-  readonly popover = viewChild.required<ElementRef<HTMLDivElement>>('popover');
-  readonly bell = viewChild.required<ElementRef<HTMLButtonElement>>('bell');
   protected readonly notificationScopes = notificationScopes;
-  protected readonly popoverWidth = 350; // When popover anchor positioning is widely available that should be used instead.
-
-  protected bellPosition = {bottom: 0, right: 0};
   protected processUnits = this.store.selectSignal(AppSelectors.processUnits);
   protected processUnitOptions = computed(() => this.processUnits().map(processUnit => ({name: processUnit.name, value: processUnit.id})));
   protected readonly scopeControlName = 'scope';
@@ -101,10 +95,6 @@ export class NotificationPreferencesComponent {
     }
   }
 
-  get popoverLeft() {
-    return Math.max(this.bellPosition.right - this.popoverWidth, 4); // 4 because of outline width of 4
-  }
-
   get specificProcessUnitsSelected() {
     return this.formGroup.controls[this.scopeControlName].value === notificationScopes.specific_process_units;
   }
@@ -125,9 +115,6 @@ export class NotificationPreferencesComponent {
   }
 
   onBellClick() {
-    const bellBoundingRect = this.bell().nativeElement.getBoundingClientRect();
-    this.bellPosition = {bottom: bellBoundingRect.bottom, right: bellBoundingRect.right};
-    this.popover().nativeElement.showPopover();
     this.webpushService.getNotificationPreferences().subscribe(preferences => {
       this.formGroup.reset(preferences, {emitEvent: false});
       this.cdRef.markForCheck();
