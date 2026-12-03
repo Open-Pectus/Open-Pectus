@@ -84,7 +84,7 @@ Mark: A
 Wait: 1s
 Mark: B
 """
-        crash_info = create_crash_info(code, crash_instruction="Mark", crash_instruction_argument="A")        
+        crash_info = create_crash_info(code, crash_instruction="Mark", crash_instruction_argument="A")
         crash_info.save(test_crash_dir)
         saved_path = crash_info.get_filepath(test_crash_dir)
         assert saved_path.exists()
@@ -349,14 +349,14 @@ Mark: B
 #     - [x] make RuntimeInfo tree serializable
 #       - [x] handle command in RuntimeRecordState
 #                possibly move the command object to RuntimeInfo._commands where they can be managed before serialization (to_crash...) and after deserialization (from_crash...)
-# [ ] Deserialize test
-# [ ] Include engine version number and uod hash in CrashFile
+# [x] Deserialize test
+# [x] Include engine version number and uod hash in CrashFile
 # [x] Archive crash file on completed run
 # [x] Change TagValue, TagValueCollection, RuntimeRecord, RuntimeRecordState to dataclass
-# [ ] Remove temporary event debug warnings
+# [x] Remove temporary event debug warnings
+# [x] Fix TagValue deserialization, is inconsistent across types, chooses Decimal, causes changes to be detected which confuses tests (and dev)
 
 # Next time
-# [ ] Fix TagValue deserialization, is inconsistent across types, chooses Decimal, causes changes to be detected which confuses tests (and dev)
 # [ ] Getting lots of client errors:
 #     run-log-additional-v…ues.component.ts:17 NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 14. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 #     Is this caused by the change to dataclasses?

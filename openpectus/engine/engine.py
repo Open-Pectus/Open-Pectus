@@ -9,6 +9,7 @@ import uuid
 from queue import Queue
 from typing import Iterable, Literal
 
+from openpectus import __version__, build_info
 from openpectus.engine.command_manager import CommandManager
 from openpectus.engine.crash_recovery import CrashInfo
 import openpectus.protocol.models as Mdl
@@ -712,6 +713,9 @@ class Engine(InterpreterContext):
             uod_filename=self.uod.filename,
             tick_number=self.tick_number,
             run_id=run_id,
+            uod_hash=self.uod.get_file_hash(),
+            version=__version__,
+            build_info=build_info,
             interpreter_state=interpreter_state,
             #runtime_info=self.tracking.runtimeinfo
             runtime_info=self.tracking.runtimeinfo.to_crash_data()  # should probably do this elsewhere in order for that to be testable

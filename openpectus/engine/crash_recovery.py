@@ -41,6 +41,9 @@ class CrashInfo(DataClassJSONMixin):
     uod_filename: str
     tick_number: int
     run_id: str
+    version: str
+    build_info: dict[str, str]
+    uod_hash: str
 
     # for interpreter
     interpreter_state: InterpreterState
