@@ -159,7 +159,7 @@ class TestUsingConsoleAppRunner(unittest.TestCase):
 
 
 class TestAggregatorRestart(TestUsingConsoleAppRunner):
-    #@unittest.skipUnless(sys.platform.lower() == "linux", "This test cannot run correctly on Windows.")
+    @unittest.skipUnless(sys.platform.lower() == "linux", "This test cannot run correctly on Windows.")
     def test_reconnect_single_engine(self, port: int = 8718):
         temporary_sqlite_db_filename = tempfile.NamedTemporaryFile(suffix=".sqlite3").name
 
