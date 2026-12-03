@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 import time
 from enum import StrEnum, auto
-from typing import Any, Callable, Iterable, Literal, Set
+from typing import Any, Callable, Iterable, Set
 import decimal
 
 from mashumaro import pass_through
@@ -405,37 +405,19 @@ class TagValue(DataClassJSONMixin):
     @classmethod
     def __pre_deserialize__(cls, data: dict[str, Any]) -> dict[str, Any]:
         if "d" not in data:
-            raise ValueError("Cannot deserialize without a discriminator")
+            raise ValueError("Cannot deserialize without discriminator in field 'd'")
         discriminator = data["d"]
-        if discriminator == "NoneType":
-            pass
-        elif discriminator == "str":
-            pass
-        elif discriminator == "int":
-            pass
-        elif discriminator == "float":
-            pass
-        elif discriminator == "Decimal":
+        if discriminator == "Decimal":  # deserialize Decimal value from str
             data["value"] = decimal.Decimal(data["value"])
-        else:
-            raise ValueError(f"Unknown TagValue discriminator value: '{data["value"]}'")
         return data
-
-    @classmethod
-    def __post_deserialize__(cls, obj: TagValue) -> TagValue:
-        #obj.value = max(0, min(100, obj.value))
-        return obj
-
-    def __pre_serialize__(self) -> TagValue:
-        return self
 
     def __post_serialize__(self, data: dict[str, Any]) -> dict[str, Any]:
         discriminator = str(type(self.value).__name__)
         if discriminator == "SystemStateEnum":
-            discriminator = "str"
-        data["d"] = discriminator
+            discriminator = "str"  # correct enum name that is not a string
+        data["d"] = discriminator  # store discriminator in new field 'd'
         if discriminator == "Decimal":
-            data["value"] = str(data["value"])
+            data["value"] = str(data["value"])  # store Decimal as str
         return data
 
     def __str__(self) -> str:

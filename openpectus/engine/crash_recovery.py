@@ -10,8 +10,7 @@ from datetime import datetime
 import json
 import logging
 from pathlib import Path
-from typing import Any, Protocol, TypedDict, get_args, get_origin, get_type_hints
-from types import UnionType
+from typing import Any, Protocol
 
 import cutie
 from mashumaro.mixins.json import DataClassJSONMixin
@@ -19,7 +18,6 @@ from mashumaro.mixins.json import DataClassJSONMixin
 from openpectus.lang.exec.events import EventEmitter, EventListener
 from openpectus.lang.exec.interpreter_models import InterpreterState
 from openpectus.lang.exec.runlog import RuntimeInfo
-from openpectus.lang.model.ast import NullNode
 
 
 logger = logging.getLogger(__name__)
@@ -31,56 +29,6 @@ dc_types: dict[str, Any] | None = None
 def get_crash_file_path(run_id: str, dir_path: Path) -> Path:
     filename = run_id + CRASH_FILE_EXT
     return dir_path / filename
-
-def get_generic_type_args(type_exp: str) -> list[str]:  # noqa: C901
-    if type_exp is None:
-        raise TypeError("type_exp must not be None")
-    if type_exp.strip() == "":
-        raise ValueError("type_exp must be a non-empty value")
-    if type_exp.strip() != type_exp:
-        raise ValueError("type_exp must be stripped of whitespace")
-    if not ("[" in type_exp and "]" in type_exp):
-        return []
-
-    if type_exp.startswith("list"):
-        if not type_exp.startswith("list["):
-            raise ValueError(f"Invalid generic list type expression: {type_exp}")
-        if not type_exp.endswith("]"):
-            raise ValueError(f"Invalid generic list type expression: {type_exp}")
-        start, end = type_exp.index("[") + 1 , len(type_exp) - 1
-        if end < start + 1:
-            raise ValueError(f"Invalid generic list type expression: {type_exp}")
-        inner_type_exp = type_exp[start: end].strip()
-        if inner_type_exp == "":
-            raise ValueError(f"Invalid generic list type expression: {type_exp}")
-        return [inner_type_exp]
-
-    if type_exp.startswith("dict"):
-        if not type_exp.endswith("]"):
-            raise ValueError(f"Invalid generic dict type expression: {type_exp}")
-        start, end = type_exp.index("[") + 1 , len(type_exp) - 1
-        inner_type_exp = type_exp[start: end]
-        inner_type_exp = inner_type_exp.strip()
-        if not inner_type_exp.startswith("str"):
-            raise ValueError(f"Invalid generic dict type expression: {type_exp}. Key type must be 'str'")
-        if len(inner_type_exp) < 5:
-            raise ValueError(f"Invalid generic dict type expression: {type_exp}. Values type missing")
-        try:
-            comma_inx = inner_type_exp.index(",", 3)
-        except ValueError:
-            raise ValueError(f"Invalid generic dict type expression: {type_exp}. Values type missing")
-
-        if comma_inx + 1 >= len(inner_type_exp):
-            raise ValueError(f"Invalid generic dict type expression: {type_exp}. Values type missing")
-        values_type = inner_type_exp[comma_inx + 1:]
-        if values_type.strip() == "":
-            raise ValueError(f"Invalid generic dict type expression: {type_exp}. Values type missing")
-
-        return ["str", values_type.strip()]
-
-    return []
-
-
 
 
 @dataclass
@@ -169,177 +117,6 @@ class CrashInfo(DataClassJSONMixin):
 
     def get_filepath(self, dir_path: Path) -> Path:
         return get_crash_file_path(self.run_id, dir_path)
-
-    def save_old(self, dir_path: Path):
-        file_path = self.get_filepath(dir_path)
-        with file_path.open("wt") as file:
-            dct = CrashInfo._serialize(self)
-            json.dump(dct, file, indent=4)
-            logger.info(f"Crash file saved to path '{file_path!s}'")
-
-    @staticmethod
-    def _serialize(obj: Any) -> dict[str, Any]:  # noqa C901        
-        dict_factory = dict
-
-        def _asdict_inner_skip(obj):
-            return _asdict_inner(obj, skip_to_crash_json=True)
-
-        def _asdict_inner(obj, skip_to_crash_json=False):
-            # modified dataclasses._asdict_inner to allow serialization override via a to_json(self) -> dict[str, Any] method on dataclasses
-            obj_type = type(obj)
-            if obj_type in _ATOMIC_TYPES:
-                return obj
-            elif not skip_to_crash_json and hasattr(obj_type, "to_crash_json"):
-                # classes can define
-                #     def to_crash_json(self, serialize_fn) -> dict[str, Any]:
-                #         ...
-                # to customize/preprocess serialization
-                return obj.to_crash_json(_asdict_inner_skip)
-            elif hasattr(obj_type, _FIELDS):
-                # dataclass instance: fast path for the common case
-                if dict_factory is dict:
-                    return {
-                        f.name: _asdict_inner(getattr(obj, f.name))
-                        for f in fields(obj)
-                    }
-                else:
-                    return dict_factory([
-                        (f.name, _asdict_inner(getattr(obj, f.name)))
-                        for f in fields(obj)
-                    ])
-            # handle the builtin types first for speed; subclasses handled below
-            elif obj_type is list:
-                return [_asdict_inner(v) for v in obj]
-            elif obj_type is dict:
-                return {
-                    _asdict_inner(k): _asdict_inner(v)
-                    for k, v in obj.items()
-                }
-            elif obj_type is tuple:
-                return tuple([_asdict_inner(v) for v in obj])
-            elif issubclass(obj_type, dict):
-                if hasattr(obj_type, 'default_factory'):
-                    # obj is a defaultdict, which has a different constructor from
-                    # dict as it requires the default_factory as its first arg.
-                    result = obj_type(obj.default_factory)
-                    for k, v in obj.items():
-                        result[_asdict_inner(k)] = _asdict_inner(v)
-                    return result
-                return obj_type((_asdict_inner(k),
-                                _asdict_inner(v))
-                                for k, v in obj.items())
-            elif issubclass(obj_type, list):
-                # Assume we can create an object of this type by passing in a
-                # generator
-                return obj_type(_asdict_inner(v) for v in obj)
-            else:
-                return copy.deepcopy(obj)
-
-        return _asdict_inner(obj)  # pyright: ignore[reportReturnType]
-
-    @staticmethod
-    def _get_contained_dataclass_types() -> dict[str, Any]:  # noqa: C901
-        type_map: dict[str, Any] = {}
-
-        def add_nested_types(cls):
-            type_hints: dict[str, Any] = {}
-            origin_type: Any = None
-
-            try:
-                type_hints = get_type_hints(cls)
-            except TypeError:
-                # types like list[T], dict[K, V], and Str | None are not supported by get_type_hints() 
-                # but can be handled using origin type (list in this case)
-                origin_type = get_origin(cls)
-
-            if is_dataclass(cls):
-                cls_name = cls.__qualname__
-                if cls_name not in type_map:
-                    type_map[cls_name] = cls
-
-                for f in fields(cls):
-                    if isinstance(f.type, str):
-                        type_hint = type_hints.get(f.name)
-                        if type_hint is not None:
-                            add_nested_types(type_hint)
-                    else:
-                        logger.warning(f"Field {f.name} has non-string type: {f.type} in class {cls}")
-
-            else:
-                if origin_type in [list, dict, UnionType]:  # handle property of type list[SomeDataclass]
-                    type_args = get_args(cls)
-                    for type_arg in type_args:
-                        if is_dataclass(type_arg):
-                            add_nested_types(type_arg)
-
-        add_nested_types(CrashInfo)
-        return type_map
-
-    @staticmethod
-    def _deserialize(field_type: Any, val: Any) -> Any:
-        global dc_types
-        if dc_types is None:
-            dc_types = CrashInfo._get_contained_dataclass_types()
-
-        def _deserialize_inner(field_type: str, val: Any) -> Any:
-            assert dc_types is not None
-            if field_type is None:
-                raise TypeError("field_type must be not-None")
-            elif field_type == "None":
-                return None
-            if val is None:
-                return None
-            if not isinstance(field_type, str):
-                raise NotImplementedError
-                logger.warning(f"field type has non-string type: {type(field_type)} for value: {val}")
-
-            if field_type in dc_types:
-                dc = dc_types[field_type]
-                assert is_dataclass(dc)
-                assert isinstance(val, dict)
-                typed_dict: dict[str, Any] = {}
-                for f in fields(dc):
-                    if hasattr(val, "to_json"):
-                        typed_dict[f.name] = CrashInfo._deserialize(f.type, val[f.name])
-                    else:
-                        typed_dict[f.name] = CrashInfo._deserialize(f.type, val[f.name])
-                return dc(**typed_dict)  # type: ignore
-            if field_type == "list":
-                raise NotImplementedError
-
-            if field_type.startswith("list"):
-                type_args = get_generic_type_args(field_type)
-                assert len(type_args) == 1
-                assert isinstance(val, list)
-                return [CrashInfo._deserialize(type_args[0], elm) for elm in val]
-
-            if field_type.startswith("dict"):
-                type_args = get_generic_type_args(field_type)
-                assert len(type_args) == 2
-                assert type_args[0] == "str"
-                assert isinstance(val, dict)
-                return {k: CrashInfo._deserialize(type_args[1], v) for k, v in val.items()}
-
-            # if field_type == 'list[ParserMethodLine]':
-            #     assert isinstance(val, list)
-            #     typed_vals = []
-            #     for list_val in val:
-            #         typed_vals.append(CrashInfo._deserialize("ParserMethodLine", list_val))
-            #     return typed_vals
-
-            # TODO handle other lists and dict
-            
-            if isinstance(val, dict) and "_type" in val and val["_type"] == "NullNode":
-                return NullNode.from_crash_json(val)
-            return val
-
-        return _deserialize_inner(field_type, val)
-
-    @staticmethod
-    def load_old(file_path: Path) -> CrashInfo:
-        with file_path.open() as file:
-            raw_dict: dict[str, Any] = json.load(file)
-            return CrashInfo._deserialize(CrashInfo.__qualname__, raw_dict)
 
     @staticmethod
     def load(file_path: Path) -> CrashInfo:
