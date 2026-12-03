@@ -22,6 +22,8 @@ import { DashboardSelectors } from './ngrx/dashboard.selectors';
         <app-recent-runs class="mb-8"/>
         @if (!loadAllRecentRuns()) {
           <button class="px-4 py-3 bg-slate-700 text-white self-center rounded" (click)="onLoadAllClicked()">Load all recent runs</button>
+        } @else if (!hasLoadedAllRecentRuns()) {
+          <div class="h-12"><!--padding so things don't jump while we load all recent runs--></div>
         }
       </div>
     </div>
@@ -30,6 +32,7 @@ import { DashboardSelectors } from './ngrx/dashboard.selectors';
 export class DashboardComponent {
   private store = inject(Store);
   protected loadAllRecentRuns = this.store.selectSignal(DashboardSelectors.loadAllRecentRuns);
+  protected hasLoadedAllRecentRuns = this.store.selectSignal(DashboardSelectors.hasLoadedAllRecentRuns);
 
   filterChange(filter: string) {
     this.store.dispatch(DashboardActions.recentRunsFilterChanged({filter}));
