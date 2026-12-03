@@ -1,9 +1,9 @@
-import { Injectable, inject } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
 import { map, mergeMap, of, switchMap, takeUntil } from 'rxjs';
-import { ProcessUnitService, RecentRunsService } from '../../../api';
+import { PersistedMethodService, ProcessUnitService, RecentRunsService } from '../../../api';
 import { PubSubService } from '../../../shared/pub-sub.service';
 import { DetailsSelectors } from '../../ngrx/details.selectors';
 import { MethodEditorActions } from './method-editor.actions';
@@ -15,21 +15,43 @@ export class MethodEditorEffects {
   private actions = inject(Actions);
   private store = inject(Store);
   private processUnitService = inject(ProcessUnitService);
+  private persistedMethodService = inject(PersistedMethodService);
   private recentRunsService = inject(RecentRunsService);
   private pubSubService = inject(PubSubService);
 
   saveMethodEditorModel = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
     concatLatestFrom(() => [
-      this.store.select(DetailsSelectors.processUnitId),
+      this.store.select(DetailsSelectors.processUnit),
       this.store.select(MethodEditorSelectors.method),
     ]),
-    switchMap(([_, unitId, method]) => {
-      if(unitId === undefined) return of();
-      return this.processUnitService.saveMethod({unitId, requestBody: method}).pipe(
+    switchMap(([_, unit, method]) => {
+      if(unit === undefined) return of();
+      return this.processUnitService.saveMethod({unitId: unit.id, requestBody: method}).pipe(
         map(response => MethodEditorActions.modelSaved({newVersion: response.version})));
     }),
   ));
+
+  updateRecentRunMethodTags = createEffect(() => this.actions.pipe(
+    ofType(MethodEditorActions.saveButtonClicked, MethodEditorActions.saveKeyboardShortcutPressed),
+    concatLatestFrom(() => [
+      this.store.select(DetailsSelectors.recentRun),
+      this.store.select(MethodEditorSelectors.methodTags),
+    ]),
+    switchMap(([_, recentRun, methodTags]) => {
+      if(recentRun === undefined) return of();
+      return this.recentRunsService.updateMethodTags({runId: recentRun.run_id, requestBody: {method_tags: methodTags}}).pipe(
+        map(() => MethodEditorActions.tagsSaved())
+      );
+    })
+  ));
+
+  deletePersistedMethod = createEffect(() => this.actions.pipe(
+    ofType(MethodEditorActions.deletePersistedMethodClicked),
+    switchMap(({id}) => {
+      return this.persistedMethodService.deletePersistedMethod({persistedMethodId: id});
+    })
+  ), {dispatch: false});
 
   fetchContentWhenComponentInitializedForUnit = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.methodEditorComponentInitializedForUnit),
@@ -87,11 +109,11 @@ export class MethodEditorEffects {
     }),
   ));
 
-  fetchMethodRefreshRequest = createEffect(() => this.actions.pipe(
+  fetchMethodOnRefreshRequest = createEffect(() => this.actions.pipe(
     ofType(MethodEditorActions.methodRefreshRequested),
     mergeMap(({unitId}) => {
       return this.processUnitService.getMethod({unitId}).pipe(
-        map(method => MethodEditorActions.methodFetchedDueToUpdate({method})),
+        map(method => MethodEditorActions.methodFetchedDueToRefresh({method})),
       );
     }),
   ));

@@ -133,6 +133,22 @@ class RuntimeInfo:
         # consider removing this property, is really an impl detail
         return [r for r in self._records if r.node_class_name != "NullNode"]
 
+    def remove(self, node_id: str) -> None:
+        record = next((r for r in self._records if r.node_id == node_id), None)
+        if record is None:
+            return
+        self._records.remove(record)
+        self._rebuild_indexes()
+
+    def _rebuild_indexes(self) -> None:
+        # Rebuild the node and instance record maps based on the current list of records
+        self._node_record_map = {r.node_id: i for i, r in enumerate(self._records)}
+        self._instance_record_map = {
+            st.instance_id: i
+            for i, r in enumerate(self._records)
+            for st in r.states
+        }
+
     def get_runlog(self) -> RunLog:
         """ Distill the runtime records into the simple RunLog shape that clients
         understand, basically a list of (instruction,state) for each instruction
@@ -151,6 +167,22 @@ class RuntimeInfo:
                 logger.error(f"Failed to create runlog item for record {r}", exc_info=True)
                 raise
         runlog.items.sort(key=lambda item: item.start)
+        return runlog
+    
+    def get_queued_runlog(self) -> RunLog:
+        runlog = RunLog()
+        for r in self.records_filtered:
+            if r.name is None or r.name == "Stop":
+                continue
+            if any(cls.is_class_of_name(r.node_class_name)
+                for cls in (p.ProgramNode, p.BlankNode, p.CommentNode, p.InjectedNode)):
+                continue
+            if r.states:
+                continue  
+            item = RunLogItem()
+            item.id = r.node_id           
+            item.name = r.name
+            runlog.items.append(item)
         return runlog
 
     def _get_record_runlog_items(self, r: RuntimeRecord) -> list[RunLogItem]:  # noqa C901

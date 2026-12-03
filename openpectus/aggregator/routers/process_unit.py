@@ -31,7 +31,7 @@ def map_pu(engine_data: Mdl.EngineData) -> Dto.ProcessUnit:
 
     unit = Dto.ProcessUnit(
         id=engine_data.engine_id or "(error)",
-        name=f"{engine_data.computer_name} ({engine_data.uod_name})",
+        name=engine_data.name,
         state=state,
         location=engine_data.location,
         runtime_msec=int(engine_data.runtime.value * 1000) if (
@@ -256,7 +256,9 @@ def get_run_log(
         agg: Aggregator = Depends(agg_deps.get_aggregator)) -> Dto.RunLog:
     engine_data = get_registered_engine_data_or_fail(unit_id, user_roles, agg)
     if not engine_data.has_run():
-        return Dto.RunLog.empty()
+        return Dto.RunLog(
+            lines=list(map(Dto.RunLogLine.from_model, engine_data.queued_runlog.lines))
+        )
     else:
         return Dto.RunLog(
             lines=list(map(Dto.RunLogLine.from_model, engine_data.run_data.runlog.lines))
@@ -292,6 +294,7 @@ async def save_method(
     _ = get_registered_engine_data_or_fail(unit_id, user_roles, agg)
     method_mdl = Mdl.Method(
         lines=[Mdl.MethodLine(id=line.id, content=line.content) for line in method_dto.lines],
+        tags=method_dto.tags,
         version=method_dto.version,
         last_author=user_name
     )

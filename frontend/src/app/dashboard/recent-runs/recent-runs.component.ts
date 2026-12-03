@@ -29,6 +29,10 @@ export class RecentRunsComponent implements OnInit {
       key: 'engine_name',
     },
     {
+      header: 'Method Tags',
+      key: 'method_tags',
+    },
+    {
       header: 'Started',
       key: 'started_date',
       isDate: true,

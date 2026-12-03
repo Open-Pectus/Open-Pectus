@@ -129,7 +129,7 @@ class MethodManager:
         self._validate_liveedit_method(new_method)
 
         logger.debug("Applying hotswap visitor to create merged state")
-        swapper = HotSwapVisitor(old_program=old_program, old_state=state)
+        swapper = HotSwapVisitor(old_program=old_program, old_state=state, runtimeinfo=self.interpreter.runtimeinfo)
         main_generator = swapper.run(new_program)
         while True:
             try:
@@ -238,17 +238,19 @@ class MethodManager:
         old_program = self._program
 
         # validate that the content of the new method does not conflict with the state of the running method
-        # this state is based off of Node.started and Node.completed. It does not consider Node.action_history
+        # this state is based off of Node locking. It does not consider Node.action_history
         method_state = self._get_method_state(old_program)
+        locked_ids = set(method_state.locked_line_ids).union(set(method_state.content_locked_line_ids))
+        logger.warning("Locked line IDs: %s", locked_ids)
         for new_line in new_method.lines:
-            if new_line.id in method_state.executed_line_ids or new_line.id in method_state.started_line_ids:
+            if new_line.id in locked_ids:
                 cur_line = next((line for line in old_method.lines if line.id == new_line.id), None)
                 if cur_line is not None and cur_line.content != new_line.content:
                     raise MethodEditError(f"""
-# Line with id '{new_line.id}' may not be edited, because it has already started
-# Original line: '{cur_line.content}'
-# Edited line:   '{new_line.content}'
-# """)
+Line with id '{new_line.id}' may not be edited, because it is locked
+Original line: '{cur_line.content}'
+Edited line:   '{new_line.content}'
+""")
 
         # extract state for existing method
         # existing_state = old_program.extract_tree_state()
@@ -322,13 +324,66 @@ class MethodManager:
     def _get_method_state(self, program: p.ProgramNode) -> Mdl.MethodState:
         all_nodes = program.get_all_nodes()
         method_state = Mdl.MethodState.empty()
+
+        def macro_or_alarm_is_blocking(node: p.Node) -> bool:
+            if node.parent and ((isinstance(node.parent, p.MacroNode) and node.parent.run_completed_count > 0) 
+                      or (isinstance(node.parent, p.AlarmNode) and node.parent.run_count > 0)):
+                return True
+            elif node.parent:
+                return macro_or_alarm_is_blocking(node.parent)
+            return False
+
+        def is_watch_child(node: p.Node) -> tuple[bool, p.WatchNode | None]:
+            if node.parent and isinstance(node.parent, p.WatchNode):
+                return True, node.parent
+            elif node.parent:
+                return is_watch_child(node.parent)
+            return False, None
+
+        def is_in_completed_block(node: p.Node) -> bool:
+            if node.parent and isinstance(node.parent, p.BlockNode) and node.parent.completed:
+                return True
+            elif node.parent:
+                return is_in_completed_block(node.parent)
+            return False
+
+        def add_locking(node: p.Node):
+            watch_child, watch_node = is_watch_child(node)
+            if node is all_nodes[-1]:
+                method_state.content_locked_line_ids.append(node.id)
+            elif macro_or_alarm_is_blocking(node):
+                method_state.locked_line_ids.append(node.id)
+            elif node.parent and isinstance(node.parent, p.BlockNode) and not node.parent.completed and node.parent.children[-1] is node:
+                method_state.content_locked_line_ids.append(node.id)
+            elif watch_child and watch_node is not None:
+                all_nodes_watch = watch_node.get_all_nodes()
+                if node is all_nodes_watch[-1] and not is_in_completed_block(node):
+                    method_state.content_locked_line_ids.append(node.id)
+                else:
+                    method_state.locked_line_ids.append(node.id)
+            else:
+                method_state.locked_line_ids.append(node.id)
+
         for node in all_nodes:
+            if isinstance(node, p.ProgramNode):
+                continue
             if node.failed:
                 method_state.failed_line_ids.append(node.id)
             elif node.completed:
                 method_state.executed_line_ids.append(node.id)
+                add_locking(node)
             elif node.started:
                 method_state.started_line_ids.append(node.id)
+                if not node.awaiting_threshold:
+                    add_locking(node)
+            elif macro_or_alarm_is_blocking(node):
+                method_state.locked_line_ids.append(node.id)
+            elif is_in_completed_block(node):
+                if not node is all_nodes[-1]:
+                    method_state.locked_line_ids.append(node.id)
+                elif node is all_nodes[-1] and not isinstance(node, p.BlankNode):
+                    method_state.content_locked_line_ids.append(node.id)
+
             # injected node ids are created as negative integers
             id_int = as_int(node.id)
             if id_int is not None and id_int < 0:

@@ -53,6 +53,7 @@ def execute_command_on_process_unit(port, command_name: str, process_unit: Proce
 def method_from_text(method_text: str):
     return Method(
         lines=[MethodLine(id=str(i), content=content) for i, content in enumerate(method_text.splitlines())],
+        tags='',
         version=0,
         last_author="TEST"
     )

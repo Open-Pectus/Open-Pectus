@@ -223,17 +223,20 @@ class PInterpreter(NodeVisitor):
         # alarm/macro nodes and their child nodes
         self.tracking.create_node_instance_id(node)
         try:
-            if not node.started and not node.completed:
-                if self._is_awaiting_threshold(node):
+            if not node.started:
+                node.started = True
+                self._set_awaiting_threshold(node)
+                if node.awaiting_threshold:
                     self.tracking.mark_awaiting_threshold(node)
 
-                while self._is_awaiting_threshold(node):
+                while node.awaiting_threshold:
+                    self._set_awaiting_threshold(node)
+                    if not node.awaiting_threshold:
+                        break
                     if self._is_in_ended_block(node): 
                         return
                     yield VisitResult.EndTick
 
-            # threshold has passed
-            node.started = True
             self.sep.push(node)
 
             try:
@@ -310,13 +313,19 @@ class PInterpreter(NodeVisitor):
                 logger.debug(f"Breaking child visit loop on child {child.key} because it is in an ended block")
                 break 
 
+            if any([c.failed for c in node.children]):
+                logger.debug(f"Breaking child visit loop on child {child.key} because a previous child has failed")
+                break
+
             child_result = self.visit(child)
             self.sep.push(node, f"child.{node.child_index}")
             yield from child_result
             self.sep.pop()
-            node.child_index += 1
-        
-        node.children_complete = True
+            if not child.failed:
+                node.child_index += 1
+
+        if not any([c.failed for c in node.children]):
+            node.children_complete = True
     
 # endregion General visit
 
@@ -450,7 +459,7 @@ class PInterpreter(NodeVisitor):
             # We can take the lock iff
             # 1) There are no locked blocks or 2) all locked blocks are ancestors of node
             ancestors = node.parents
-            for block in self._program.get_locked_blocks():
+            for block in self._get_locked_blocks():
                 if block not in ancestors:
                     logger.debug(f"Block {node.key} could not acquire lock, {block.key} holds it")
                     return
@@ -511,7 +520,8 @@ class PInterpreter(NodeVisitor):
         old_block: p.BlockNode | None = None
         new_block: p.BlockNode | None = None
 
-        locked_blocks = self._program.get_locked_blocks()
+        locked_blocks = self._get_locked_blocks()
+
         locked_block_keys = [b.key for b in locked_blocks]
         logger.debug("Locked blocks: " + '\n'.join(locked_block_keys))
         if len(locked_blocks) == 0:
@@ -547,7 +557,7 @@ class PInterpreter(NodeVisitor):
 
 
     def visit_EndBlocksNode(self, node: p.EndBlocksNode) -> NodeGenerator:
-        locked_blocks = self._program.get_locked_blocks()
+        locked_blocks = self._get_locked_blocks()
         locked_block_keys = [b.key for b in locked_blocks]
         self.tracking.mark_started(node)
         logger.debug("Locked blocks: " + ', '.join(locked_block_keys))
@@ -874,6 +884,7 @@ class PInterpreter(NodeVisitor):
 
 
     def visit_ErrorInstructionNode(self, node: p.ErrorInstructionNode) -> NodeGenerator:
+        logger.warning("Visiting ErrorInstructionNode: %s", node.id)
         if __debug__:
             # enable the Noop (no operation) instruction used in tests
             if node.instruction_name == "Noop":
@@ -988,17 +999,29 @@ class PInterpreter(NodeVisitor):
         """
         if any(isinstance(parent, p.BlockNode) and parent.block_ended for parent in node.parents):
             return True
-        for node_id in self.sep.node_ids():   
-            n = self.get_node_by_id(node_id)
+        for node_id in self.sep.node_ids(): 
+            n = self.tracking.get_known_node_by_id(node_id)
             if isinstance(n, p.BlockNode) and n.block_ended:
                 return True
             if n is not None and any(isinstance(parent, p.BlockNode) and parent.block_ended for parent in n.parents):
                 return True
         return False
 
-    def _is_awaiting_threshold(self, node: p.Node):
+    def _get_locked_blocks(self) -> list[p.BlockNode]:
+        locked_blocks_from_main = self._program.get_locked_blocks()
+
+        locked_blocks_from_injection = [
+            block
+            for it in self._interrupts_map.values()
+            if isinstance(it.node, p.InjectedNode)
+            for block in it.node.get_locked_blocks()
+        ]
+        return locked_blocks_from_main + locked_blocks_from_injection
+    
+    def _set_awaiting_threshold(self, node: p.Node):
         if node.completed:
-            return False
+            node.awaiting_threshold = False
+            return
 
         if node.threshold is not None and not node.forced:
             base_unit = self.context.tags.get(SystemTagName.BASE).get_value()
@@ -1036,7 +1059,8 @@ class PInterpreter(NodeVisitor):
                     logger.debug(
                         f"Node {node} is awaiting threshold: {time_value_formatted} of {threshold_value}, " +
                         f"base unit: '{base_unit}'")
-                    return True
+                    node.awaiting_threshold = True
+                    return
 
                 logger.debug(
                     f"Node {node} is done awaiting threshold {time_value_formatted} of {threshold_value}, " +
@@ -1046,8 +1070,7 @@ class PInterpreter(NodeVisitor):
                     node,
                     "Threshold comparison error. Failed to compare " +
                     f"value '{time_value}' to threshold '{threshold_value}'") from ex
-        return False
-
+            node.awaiting_threshold = False
 
     def _evaluate_condition(self, node: p.NodeWithCondition) -> bool:
         c = node.tag_operator_value

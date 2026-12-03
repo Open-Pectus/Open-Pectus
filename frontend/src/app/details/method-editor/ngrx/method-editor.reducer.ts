@@ -14,11 +14,13 @@ export interface MethodEditorState {
 const initialState: MethodEditorState = {
   isDirty: false,
   versionMismatch: false,
-  method: {lines: [], version: 0, last_author: ''},
+  method: {lines: [], tags: '', version: 0, last_author: ''},
   methodState: {
     started_line_ids: [],
     executed_line_ids: [],
     injected_line_ids: [],
+    content_locked_line_ids: [],
+    locked_line_ids: [],
   },
 };
 
@@ -38,6 +40,11 @@ const reducer = createReducer(initialState,
       draft.method = method;
     }
   })),
+  on(MethodEditorActions.methodFetchedDueToRefresh, (state, {method}) => produce(state, draft => {
+    draft.method = method;
+    draft.isDirty = false;
+    draft.versionMismatch = false;
+  })),
   on(MethodEditorActions.methodStateFetchedDueToUpdate, (state, {methodAndState}) => produce(state, draft => {
     if(!UtilMethods.arrayEquals(draft.methodState.executed_line_ids, methodAndState.state.executed_line_ids)) {
       draft.methodState.executed_line_ids = methodAndState.state.executed_line_ids;
@@ -48,9 +55,20 @@ const reducer = createReducer(initialState,
     if(!UtilMethods.arrayEquals(draft.methodState.started_line_ids, methodAndState.state.started_line_ids)) {
       draft.methodState.started_line_ids = methodAndState.state.started_line_ids;
     }
+    if(!UtilMethods.arrayEquals(draft.methodState.locked_line_ids, methodAndState.state.locked_line_ids,)) {
+      draft.methodState.locked_line_ids = methodAndState.state.locked_line_ids;
+    }
+    if(!UtilMethods.arrayEquals(draft.methodState.content_locked_line_ids, methodAndState.state.content_locked_line_ids,)) {
+      draft.methodState.content_locked_line_ids = methodAndState.state.content_locked_line_ids;
+    }
 
-    const lockedLineIds = methodAndState.state.executed_line_ids.concat(methodAndState.state.started_line_ids);
-    lockedLineIds.forEach((lockedLineId) => {
+    const idsToSync = [
+      ...methodAndState.state.executed_line_ids,
+      ...methodAndState.state.started_line_ids,
+      ...methodAndState.state.locked_line_ids,
+      ...methodAndState.state.content_locked_line_ids,
+    ];
+    idsToSync.forEach((lockedLineId) => {
       const oldLine = draft.method.lines.find(line => line.id === lockedLineId);
       const newLineIndex = methodAndState.method.lines.findIndex(line => line.id === lockedLineId);
       const newLine = methodAndState.method.lines[newLineIndex];
@@ -69,23 +87,21 @@ const reducer = createReducer(initialState,
     draft.isDirty = false;
     draft.method.version = newVersion;
   })),
+  on(MethodEditorActions.tagsSaved, state => produce(state, draft => {
+    draft.isDirty = false;
+  })),
   on(MethodEditorActions.linesChanged, (state, {lines}) => produce(state, draft => {
     draft.isDirty = true;
     draft.method.lines = lines;
   })),
-  on(MethodEditorActions.saveButtonClicked, (state) => produce(state, draft => {
-    const lastLine = state.method.lines.at(-1);
-    if(lastLine?.content.trim() !== '') {
-      draft.method.lines.push({
-        id: crypto.randomUUID(),
-        content: '',
-      });
-    }
+  on(MethodEditorActions.tagsChanged, (state, {tags}) => produce(state, draft => {
+    draft.method.tags = tags;
+    draft.isDirty = true;
   })),
-  on(MethodEditorActions.methodRefreshRequested, state => produce(state, draft => {
-    draft.method = initialState.method;
-    draft.isDirty = false;
-    draft.versionMismatch = false;
+  on(MethodEditorActions.loadPersistedMethodClicked, (state, {content, tags}) => produce(state, draft => {
+    draft.method.lines = content.split('\n').map(lineContent => ({id: crypto.randomUUID(), content: lineContent}));
+    draft.method.tags = tags;
+    draft.isDirty = true;
   })),
 );
 
