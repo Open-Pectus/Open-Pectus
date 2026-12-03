@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import logging
 from typing import Callable
 
+from openpectus.engine.crash_recovery import CrashInfo
 from openpectus.lang.exec.analyzer import WhitespaceCheckAnalyzer
 from openpectus.lang.exec.errors import MethodEditError
 from openpectus.lang.exec.hotswap import HotSwapVisitor
@@ -35,7 +36,7 @@ class MethodManager:
         self._interpreter_reset_handler = interpreter_reset_handler
         self._interpreter: PInterpreter = self._create_interpreter(self._program)
 
-    def _create_interpreter(self, program: p.ProgramNode, raise_change_event=True, runtime_info: RuntimeInfo | None = None) -> PInterpreter:
+    def _create_interpreter(self, program: p.ProgramNode, runtime_info: RuntimeInfo | None = None, raise_change_event=True) -> PInterpreter:
         tracking_was_enabled = False
         if hasattr(self, "_interpreter"):
             tracking_was_enabled = self._interpreter.tracking.enabled if self._interpreter is not None else False
@@ -47,7 +48,7 @@ class MethodManager:
             self._interpreter_reset_handler(interpreter)
         return interpreter
 
-    def _create_interpreter_from_state(self, state: InterpreterState, raise_change_event=True) -> PInterpreter:
+    def _create_interpreter_from_state(self, state: InterpreterState, runtime_info: RuntimeInfo | None, raise_change_event=True) -> PInterpreter:
         logger.debug(f"Creating new interpreter from state, method versions, current / new: {self._method.version} / {state.method.version}")
 
         parser = create_method_parser(state.method, self._uod_command_names)
@@ -55,10 +56,9 @@ class MethodManager:
 
         self._apply_analysis(program)
 
-        # TODO use runtime_state - should be exported and imported as part of InterpreterState and given to PInterpreter ctor
-        # fix with #939
-        runtime_info = self._interpreter.runtimeinfo
-        instance = self._create_interpreter(program, raise_change_event=raise_change_event, runtime_info=runtime_info)
+        if runtime_info is None:
+            runtime_info = self._interpreter.runtimeinfo
+        instance = self._create_interpreter(program, runtime_info=runtime_info, raise_change_event=raise_change_event)
 
         # Apply the state to all nodes. In case of merge, the state has been patched by the hotswap visitor.
         logger.debug("Applying program state")
@@ -108,11 +108,11 @@ class MethodManager:
             raise ValueError("Program has not been set")
 
         return InterpreterState(
-            export_date=datetime.now(timezone.utc),
+            export_date_iso=datetime.now(timezone.utc).isoformat(),
             method=self._method.clone(),
             tree_state=self.program.extract_tree_state(),
-            main_sep=self.interpreter.sep.clone(),
-            interrupt_states=[InterruptState(intr.node.id) for intr in self.interpreter.interrupts],
+            main_path=self.interpreter.sep.path,
+            interrupt_states=[InterruptState(intr.node.id, intr.sep.path) for intr in self.interpreter.interrupts],
             macros_registered=[node.id for node in self.program.macros.values()]
         )
 
@@ -126,18 +126,6 @@ class MethodManager:
         if new_program.has_error():
             logger.warning("Target merge method has parse errors")
 
-#         # check method state preconditions: started or completed lines may not be edited
-#         # possibly add idle status here
-#         method_state = self._get_method_state(program)
-#         for new_line in new_method.lines:
-#             if new_line.id in method_state.executed_line_ids or new_line.id in method_state.started_line_ids:
-#                 cur_line = next((line for line in method.lines if line.id == new_line.id), None)
-#                 if cur_line is not None and cur_line.content != new_line.content:
-#                     raise MethodEditError(f"""
-# Line with id '{new_line.id}' may not be edited, because it has already started
-# Original line: '{cur_line.content}'
-# Edited line:   '{new_line.content}'
-# """)
         self._validate_liveedit_method(new_method)
 
         logger.debug("Applying hotswap visitor to create merged state")
@@ -153,10 +141,10 @@ class MethodManager:
 
         # stich the new state together from values we know and values the swapper knows
         new_state = InterpreterState(
-            export_date=datetime.now(timezone.utc),
+            export_date_iso=datetime.now(timezone.utc).isoformat(),
             method=new_method,
             tree_state=swapper.new_state.tree_state,
-            main_sep=swapper.new_state.main_sep,
+            main_path=swapper.new_state.main_sep.path,
             interrupt_states=swapper.new_state.interrupt_states,
             macros_registered=swapper.new_state.macros_registered,
         )
@@ -228,7 +216,10 @@ class MethodManager:
             logger.error("merge_method failed", exc_info=True)
             raise MethodEditError(f"Merging the new method failed: Ex: {ex}") from ex
 
-        interpreter = self._create_interpreter_from_state(merge_state, raise_change_event=False)
+        interpreter = self._create_interpreter_from_state(
+            merge_state,
+            runtime_info=None,
+            raise_change_event=False)
 
         # finally commit the "transaction"
         self._interpreter = interpreter
@@ -237,7 +228,6 @@ class MethodManager:
 
         # and notify that interpreter was renewed
         self._interpreter_reset_handler(interpreter)
-
 
     def _validate_liveedit_method(self, new_method: ParserMethod):
         """ User saved method while a run was active. The new method is replacing an existing method
@@ -254,13 +244,15 @@ class MethodManager:
             if new_line.id in method_state.executed_line_ids or new_line.id in method_state.started_line_ids:
                 cur_line = next((line for line in old_method.lines if line.id == new_line.id), None)
                 if cur_line is not None and cur_line.content != new_line.content:
-                    raise MethodEditError(
-                        f"The line '{new_line.content}' with id {new_line.id} may not be edited, because it " +
-                        "has already started")
+                    raise MethodEditError(f"""
+# Line with id '{new_line.id}' may not be edited, because it has already started
+# Original line: '{cur_line.content}'
+# Edited line:   '{new_line.content}'
+# """)
 
         # extract state for existing method
-        existing_state = old_program.extract_tree_state()
-        
+        # existing_state = old_program.extract_tree_state()
+
         new_program = self._parse(new_method)
 
         # validate that macros that have started executing are not modified
@@ -279,98 +271,46 @@ class MethodManager:
                         raise MethodEditError(
                             f"The macro '{old_macro_node.name}' has already started executing may not be modified")
 
-        # TODO: some of the below may still be relevant
-
-        # # more validation and action history cleanup
+        # TODO: some of the notes below may still be relevant
         # assert old_program.active_node is not None, "Active node is None. This should not occur during method merge"
-        # assert not isinstance(old_program.active_node, p.ProgramNode)
-        # target_node_id: str = old_program.active_node.id
-        # target_node = new_program.get_child_by_id(target_node_id, include_self=True)
-        # if target_node is None:
-        #     logger.error(f"Edit aborted because the active node, id {target_node_id} was not found in updated method")
-        #     raise MethodEditError(f"Edit aborted. The active instruction '{old_program.active_node.instruction_name}' " +
-        #                           f"on line {old_program.active_node.position.line} was deleted from the method.")
-        # logger.info(f"Active node, source: {old_program.active_node}, target: {target_node}")
-        # if target_node.completed:
-        #     logger.error(f"Internal error. Target node {target_node} is already completed")
-        #     raise Exception(f"Internal error. Target node {target_node} is already completed")
-        
-        # corrections: dict[str, dict[str, Any]] = {}
-
+        # logger.error(f"Edit aborted because the active node, id {target_node_id} was not found in updated method")
         # # allow a started node that awaits its threshold to be changed to anything but clear history to start over
-        # # clearing history will disable importing state from source
-        # if self.interpreter._is_awaiting_threshold(old_program.active_node):
-        #     logger.debug("Source active node is awaiting threshold - clearing its history to start over")
-        #     if target_node.id not in corrections.keys():
-        #         corrections[target_node.id] = {}
-        #     corrections[target_node.id]['action_history'] = []
+        # clearing history will disable importing state from source
+        # allow any whitespace node to be changed, but clear its history to start over
+        # allow a failed node to be modified but clear its history
 
-        # for old_node in self._program.get_all_nodes():
-        #     # allow any whitespace node to be changed, but clear its history to start over
-        #     if isinstance(old_node, p.WhitespaceNode):
-        #         node = new_program.get_child_by_id(old_node.id, include_self=True)
-        #         assert node is not None
-        #         if node.id not in corrections.keys():
-        #             corrections[node.id] = {}
-        #         corrections[node.id]['action_history'] = []
-        #         logger.debug(f"Clear history of target node {node} because its source was whitespace")
 
-        #     # allow a failed node to be modified but clear its history
-        #     if old_node.failed:
-        #         logger.debug(f"Clear history for source node {old_node} that is a failed instruction")
-        #         if old_node.id not in corrections.keys():
-        #             corrections[old_node.id] = {}
-        #         corrections[old_node.id]['action_history'] = []
-        #         corrections[old_node.id]['started'] = False
-        #         corrections[old_node.id]['completed'] = False
-        #         corrections[old_node.id]['failed'] = False
+    def resume_from_crash(self, crash_info: CrashInfo):
+        assert not self.program_is_started, "Program has already started, cannot resume"
+        assert self._method.is_empty(), "Cannot not load crash info into a non-empty method"
 
-        # debug_enabled = True  # logger.isEnabledFor(logging.DEBUG)
-        # logger.debug("Applying corrections to extracted state")
-        # corrected_state = existing_state.copy()
-        # for node_id, value_dict in corrections.items():
-        #     if node_id in corrected_state.keys():
-        #         for key in value_dict.keys():
-        #             if key in corrected_state[node_id].keys():
-        #                 logger.debug(f"Correcting state for node {node_id}, property '{key}'; changing value " +
-        #                              f"'{corrected_state[node_id][key]}' to '{value_dict[key]}'")
-        #                 corrected_state[node_id][key] = value_dict[key]
-        #             else:
-        #                 logger.debug(f"Correcting state for node {node_id}, adding property '{key}' with value " +
-        #                              f"'{value_dict[key]}'")
-        #                 corrected_state[node_id][key] = value_dict[key]
-        #     else:
-        #         pass  # we don't need to add state for additional nodes
+        self._validate_liveedit_method(crash_info.interpreter_state.method)
+        new_method = crash_info.interpreter_state.method
 
-        # logger.debug("Merging corrected method state into modified method")
         # try:
-        #     new_program.apply_tree_state(corrected_state)
-        #     new_program.revision = old_program.revision + 1
-        #     logger.debug(f"Updating method revision from {old_program.revision} to {new_program.revision}")
-
-        #     if debug_enabled:
-        #         print(f"\n----- Old method, rev {old_program.revision}: -----\n{old_method.as_numbered_pcode()}\n")
-        #         print(f"\n----- New method, rev {new_program.revision}: -----\n{_new_method.as_numbered_pcode()}\n")
-        #         debug_state = {
-        #             "old export state": existing_state,
-        #             "corrected_old_state": corrected_state,
-        #             "new_patched_state": new_program.extract_tree_state()
-        #         }
-        #         out = self._serialize(debug_state)
-        #         logger.debug("Tree debugging state:\n\n" + out + "\n")
-
+        #     # DO we need this - we already have exported state...
+        #     merge_state = self._create_interpreter_merge_state(new_method)
+        # except MethodEditError as mee:
+        #     logger.error(f"resume_from_crash failed w. MethodEditError: {mee}")
+        #     raise
         # except Exception as ex:
-        #     logger.error("Failed to apply tree state", exc_info=True)
-        #     debug_state = {
-        #         "old export state": existing_state,
-        #         "corrected_old_state": corrected_state,
-        #         "new_patched_state": new_program.extract_tree_state()
-        #     }
-        #     out = self._serialize(debug_state)
-        #     logger.debug("Tree debugging state:\n\n" + out + "\n")
-        #     raise MethodEditError("Failed to apply tree state to updated method") from ex
+        #     logger.error("resume_from_crash failed", exc_info=True)
+        #     raise Exception(f"Merging the new method failed: Ex: {ex}") from ex
 
-        # return _new_method, new_program
+        # interpreter = self._create_interpreter_from_state(merge_state, raise_change_event=False)
+
+        interpreter = self._create_interpreter_from_state(
+            crash_info.interpreter_state,
+            crash_info.runtime_info,
+            raise_change_event=False)
+
+        # finally commit the "transaction"
+        self._interpreter = interpreter
+        self._method = new_method
+        self._program = interpreter._program
+
+        # and notify that interpreter was renewed
+        self._interpreter_reset_handler(interpreter)
 
 
     def parse_inject_code(self, pcode: str) -> p.ProgramNode:

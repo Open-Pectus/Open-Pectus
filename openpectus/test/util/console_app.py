@@ -98,12 +98,12 @@ class ConsoleAppRunner():
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         if not self._has_context:
-            self.logger.warning("{self._name}: in exit: No context initialized")
+            self.logger.warning(f"{self._name}: in exit: No context initialized")
 
         if self._process is None:
-            self.logger.warning("{self._name}: Expected self._process to be not None")
+            self.logger.warning(f"{self._name}: Expected self._process to be not None")
         else:
-            self.logger.debug("{self._name}: Killing process")
+            self.logger.debug(f"{self._name}: Killing process")
             if sys.platform.lower() == "linux":
                 # It's possible to send CTRL-C on linux
                 self._process.send_signal(signal.SIGINT)

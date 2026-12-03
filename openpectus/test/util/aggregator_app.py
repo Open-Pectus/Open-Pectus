@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 
 import openpectus.aggregator.routers.dto as RouterDto
 
+from openpectus.protocol.models import SystemTagName
 from openpectus.test.util.console_app import ConsoleAppRunner, make_temp_filename
 
 def format_runlog(runlog: RouterDto.RunLog) -> str:
@@ -44,7 +45,7 @@ class AggregatorConsoleApp(ConsoleAppRunner):
     def __exit__(self, exc_type, exc_val, exc_tb):
         super().__exit__(exc_type, exc_val, exc_tb)
         if self._temp_database_filename is not None and os.path.exists(self._temp_database_filename):
-            self.logger.debug(f"Deleting database file {self._temp_database_filename}")
+            self.logger.debug(f"Deleting temp database file {self._temp_database_filename}")
             os.unlink(self._temp_database_filename)
 
     def get_process_units(self) -> list[RouterDto.ProcessUnit]:
@@ -61,6 +62,25 @@ class AggregatorConsoleApp(ConsoleAppRunner):
         if response.status_code == 404:
             raise ValueError(f"Call to aggregator `get_process_values` failed with status code 404 (process unit '{unit_id}' probably not connected)")
         return process_values_adapter.validate_json(response.text)
+
+    def get_run_id(self, unit_id: str, fail_if_not_available=False) -> str | None:
+        try:
+            process_values = self.get_process_values(unit_id, include_non_uod_tags=True)
+        except ValueError:
+            if fail_if_not_available:
+                raise
+            return None
+        run_id = next((str(p.value) for p in process_values if p.name == SystemTagName.RUN_ID), None)
+        return run_id
+
+    def get_run_id_or_fail(self, unit_id: str) -> str:
+        process_values = self.get_process_values(unit_id, include_non_uod_tags=True)
+        pv_run_id = next((p for p in process_values if p.name == SystemTagName.RUN_ID), None)
+        if pv_run_id is None:
+            raise ValueError(f"Process value '{SystemTagName.RUN_ID}' is not available in engine")
+        if pv_run_id.value is None:
+            raise ValueError(f"Process value '{SystemTagName.RUN_ID}' has no current value")
+        return str(pv_run_id.value)
 
     def execute_control_button_command(self, command_name: str, unit_id: str):
         command = RouterDto.ExecutableCommand(

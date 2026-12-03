@@ -499,7 +499,7 @@ class ConditionCheckAnalyzerTest(unittest.TestCase):
 Watch: A > 2
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A")])
+        tags = TagValueCollection.create([TagValue("A")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
@@ -509,7 +509,7 @@ Watch: A > 2
 Watch: A > 2
     Mark: a
 """)
-        tags = TagValueCollection([])
+        tags = TagValueCollection.create([])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -525,7 +525,7 @@ Watch: A > 2
 Watch: A > 2
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A")])
+        tags = TagValueCollection.create([TagValue("A")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
@@ -535,7 +535,7 @@ Watch: A > 2
 Watch: Food > 2
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("Foo")])
+        tags = TagValueCollection.create([TagValue("Foo")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -547,7 +547,7 @@ Watch: Food > 2
 Watch: A > 2 mL
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A")])
+        tags = TagValueCollection.create([TagValue("A")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -558,7 +558,7 @@ Watch: A > 2 mL
 Watch: A > 2
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A", unit="mL")])
+        tags = TagValueCollection.create([TagValue("A", unit="mL")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -569,7 +569,7 @@ Watch: A > 2
 Watch: A > 2 mL
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -580,7 +580,7 @@ Watch: A > 2 mL
 Watch: A > 2 test
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -591,7 +591,7 @@ Watch: A > 2 test
 Watch: A > 2 L
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A", unit="L")])
+        tags = TagValueCollection.create([TagValue("A", unit="L")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
@@ -601,7 +601,7 @@ Watch: A > 2 L
 Watch: A > 2 mL
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A", unit="L")])
+        tags = TagValueCollection.create([TagValue("A", unit="L")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
@@ -612,7 +612,7 @@ Watch: A > 2 mL
 Watch: A > 2 CV
     Mark: a
 """)
-        tags = TagValueCollection([TagValue("A", unit="CV")])
+        tags = TagValueCollection.create([TagValue("A", unit="CV")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
@@ -621,7 +621,7 @@ Watch: A > 2 CV
         program = build_program("""
 Watch: 
 """)
-        tags = TagValueCollection([])
+        tags = TagValueCollection.create([])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -631,7 +631,7 @@ Watch:
         program = build_program("""
 Watch: <
 """)
-        tags = TagValueCollection([])
+        tags = TagValueCollection.create([])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -641,7 +641,7 @@ Watch: <
         program = build_program("""
 Watch: A
 """)
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -651,7 +651,7 @@ Watch: A
         program = build_program("""
 Watch: A < 
 """)
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -661,7 +661,7 @@ Watch: A <
         program = build_program("""
 Watch: A < h
 """)
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = ConditionCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -671,14 +671,14 @@ Watch: A < h
 class SimulateCheckAnalyzerTest(unittest.TestCase):
     def test_tag_name_defined(self):
         program = build_program("Simulate: A = 2")
-        tags = TagValueCollection([TagValue("A")])
+        tags = TagValueCollection.create([TagValue("A")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
 
     def test_tag_name_undefined(self):
         program = build_program("Simulate: A = 2")
-        tags = TagValueCollection([])
+        tags = TagValueCollection.create([])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -691,14 +691,14 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_tag_unit_valid(self):
         program = build_program("Simulate: A = 2")
-        tags = TagValueCollection([TagValue("A")])
+        tags = TagValueCollection.create([TagValue("A")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
 
     def test_tag_did_you_mean(self):
         program = build_program("Simulate: Food = 2")
-        tags = TagValueCollection([TagValue("Foo")])
+        tags = TagValueCollection.create([TagValue("Foo")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -707,7 +707,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_tag_unit_unexpected(self):
         program = build_program("Simulate: A = 2 mL")
-        tags = TagValueCollection([TagValue("A")])
+        tags = TagValueCollection.create([TagValue("A")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -715,7 +715,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_tag_unit_missing(self):
         program = build_program("Simulate: A = 2")
-        tags = TagValueCollection([TagValue("A", unit="mL")])
+        tags = TagValueCollection.create([TagValue("A", unit="mL")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -723,7 +723,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_tag_units_incompatible(self):
         program = build_program("Simulate: A = 2 mL")
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -731,7 +731,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_tag_unit_invalid(self):
         program = build_program("Simulate: A = 2 test")
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -739,21 +739,21 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_tag_units_equal(self):
         program = build_program("Watch: A > 2 L")
-        tags = TagValueCollection([TagValue("A", unit="L")])
+        tags = TagValueCollection.create([TagValue("A", unit="L")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
 
     def test_tag_units_compatible(self):
         program = build_program("Watch: A = 2 mL")
-        tags = TagValueCollection([TagValue("A", unit="L")])
+        tags = TagValueCollection.create([TagValue("A", unit="L")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.items))
 
     def test_empty_argument(self):
         program = build_program("Simulate: ")
-        tags = TagValueCollection([])
+        tags = TagValueCollection.create([])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -761,7 +761,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_no_tag(self):
         program = build_program("Simulate: =")
-        tags = TagValueCollection([])
+        tags = TagValueCollection.create([])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -769,7 +769,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_no_assignment(self):
         program = build_program("Simulate: A")
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -777,7 +777,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_no_rhs(self):
         program = build_program("Simulate: A = ")
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -785,7 +785,7 @@ class SimulateCheckAnalyzerTest(unittest.TestCase):
 
     def test_no_value(self):
         program = build_program("Simulate: A = h")
-        tags = TagValueCollection([TagValue("A", unit="s")])
+        tags = TagValueCollection.create([TagValue("A", unit="s")])
         analyzer = SimulateCheckAnalyzer(tags)
         analyzer.analyze(program)
         self.assertEqual(1, len(analyzer.items))
@@ -1015,7 +1015,7 @@ Mark: a
 Mark: b
 Mark: c
 """)
-        analyzer = SemanticCheckAnalyzer(TagValueCollection([]), CommandCollection())
+        analyzer = SemanticCheckAnalyzer(TagValueCollection.create([]), CommandCollection())
         analyzer.analyze(program)
         self.assertEqual(0, len(analyzer.errors))
 
@@ -1027,7 +1027,7 @@ Block: A
     Mark: b
 Mark: c
 """)
-        analyzer = SemanticCheckAnalyzer(TagValueCollection([]), CommandCollection())
+        analyzer = SemanticCheckAnalyzer(TagValueCollection.create([]), CommandCollection())
         analyzer.analyze(program)
         xs = [e for e in analyzer.items if e.id == 'UnreachableCode']
         self.assertEqual(1, len(xs))

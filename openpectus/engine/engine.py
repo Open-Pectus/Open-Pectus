@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from datetime import datetime
 import itertools
 import logging
 from threading import Lock
+import time
 import uuid
 from queue import Queue
 from typing import Iterable, Literal
 
 from openpectus.engine.command_manager import CommandManager
+from openpectus.engine.crash_recovery import CrashInfo
 import openpectus.protocol.models as Mdl
 from openpectus.engine.archiver import ArchiverTag
 from openpectus.engine.hardware import HardwareLayerException, RegisterDirection
@@ -88,7 +91,7 @@ class Engine(InterpreterContext):
     def __init__(
             self,
             uod: UnitOperationDefinitionBase,
-            timing: EngineTiming = EngineTiming.default(),
+            timing: EngineTiming | None = None,
             enable_archiver=False) -> None:
         self.uod = uod
         self._running: bool = False
@@ -96,6 +99,9 @@ class Engine(InterpreterContext):
 
         self.registry = InternalCommandsRegistry(self).__enter__()
         """ Manages internal engine commands """
+
+        if timing is None:
+            timing = EngineTiming.default()
 
         self._clock: Clock = timing.clock
         """ The time source """
@@ -108,6 +114,9 @@ class Engine(InterpreterContext):
         self._tick_number: int = -1
         """ Tick count since last START command. It is incremented at the start of each tick.
         First tick is effectively number 0. """
+
+        self._resumed_from_crash: bool = False
+        """ True if engine is resumed from a crash. Otherwise False. """
 
         self._system_tags = create_system_tags()
         self._system_tags.add(MarkTag())
@@ -180,7 +189,7 @@ class Engine(InterpreterContext):
         return itertools.chain(self._system_tags, self.uod.tags)
 
     def tags_as_readonly(self) -> TagValueCollection:
-        return TagValueCollection(t.as_readonly() for t in self._iter_all_tags())
+        return TagValueCollection.create(t.as_readonly() for t in self._iter_all_tags())
 
     @property
     def tags(self) -> TagCollection:
@@ -210,6 +219,10 @@ class Engine(InterpreterContext):
             raise EngineNotInitializedError("tracking not set")
         return self._tracking
 
+    @property
+    def tick_number(self) -> int:
+        return self._tick_number
+
     def cleanup(self):
         self.emitter.emit_on_engine_shutdown()
         self.registry.__exit__(None, None, None)
@@ -236,6 +249,9 @@ class Engine(InterpreterContext):
         # On engine start, write safe output values to hardware to bring hw to a known state
         self.apply_safe_state()
         self.write_process_image()
+
+        if self._resumed_from_crash:
+            self._resume_from_crash_post_run()
 
     def stop(self):
         logger.info("Engine shutting down")
@@ -375,11 +391,21 @@ class Engine(InterpreterContext):
     def set_run_id(self) -> str:
         """ Creates a new run_id, sets the Run Id tag to it and returns it. """
         run_id = str(uuid.uuid4())
-        self._system_tags[SystemTagName.RUN_ID].set_value(run_id, self._tick_time)
+        self.apply_run_id(run_id)
         return run_id
 
+    def apply_run_id(self, run_id: str | None):
+        self._system_tags[SystemTagName.RUN_ID].set_value(run_id, self._tick_time)
+
+    def get_run_id(self) -> str | None:
+        tag = self._system_tags[SystemTagName.RUN_ID]
+        value = tag.get_value()
+        if value is None:
+            return None
+        return str(value)
+
     def clear_run_id(self):
-        self._system_tags[SystemTagName.RUN_ID].set_value(None, self._tick_time)
+        self.apply_run_id(None)
 
     def _stop_interpreter(self):
         # called from Stop and Restart
@@ -413,7 +439,7 @@ class Engine(InterpreterContext):
         for r in registers:
             tag = self.uod.tags[r.name]
             tag_values.append(tag.as_readonly())
-        return TagValueCollection(tag_values)
+        return TagValueCollection.create(tag_values)
 
     def _collect_safe_values(self) -> TagValueCollection:
         tag_values: list[TagValue] = []
@@ -423,7 +449,7 @@ class Engine(InterpreterContext):
         for r in registers:
             value = TagValue(r.name, self._tick_time, r._options["safe_value"])
             tag_values.append(value)
-        return TagValueCollection(tag_values)
+        return TagValueCollection.create(tag_values)
 
     def _apply_state(self, state: TagValueCollection):
         for t in self._iter_all_tags():
@@ -470,6 +496,7 @@ class Engine(InterpreterContext):
         self._system_tags[SystemTagName.SYSTEM_STATE].set_value(SystemStateEnum.Paused, self._tick_time)
         self._last_error = exception
         self._runstate_paused = True
+        # apply safe state? - otherwise restore will log a warning about missing state
         self._emitter.emit_on_method_error(exception)
 
     def has_error_state(self) -> bool:
@@ -517,7 +544,7 @@ class Engine(InterpreterContext):
                 f"Unknown command: '{name}'"
             )
 
-    def _validate_control_command(self, command_name: str):
+    def _validate_control_command(self, command_name: str):  # noqa: C901
         """ Raise a ValueError if the command is a control command that is not valid in the current
         engine state. """
         sys_state_value = self._system_tags[SystemTagName.SYSTEM_STATE].get_value()
@@ -579,6 +606,8 @@ class Engine(InterpreterContext):
     def set_method(self, method: Mdl.Method) -> Literal["merge_method", "set_method"]:
         """ Set new method. This will replace the current method, either by merging in changes in case the method is already
         running or just setting the method otherwise. """
+
+        # TODO: Ensure we're only ever called in between interpreter ticks
 
         try:
             if self._runstate_started and self.method_manager.program_is_started:
@@ -643,3 +672,112 @@ class Engine(InterpreterContext):
     def get_command_definitions(self) -> list[Mdl.CommandDefinition]:
         """ Return engine command definitions. """
         return self.registry.get_command_definitions()
+
+    def collect_crash_info(self, exception: Exception) -> CrashInfo | None:
+        if self.tick_number < 1:
+            logger.error("Cannot create crash file until at least tick 1")
+            return None
+
+        interpreter_state = self.method_manager._get_interpreter_state()
+        clock_value: float = 0.0
+        # get start_values of first record with real values
+        for record in self.interpreter.runtimeinfo.records:
+            if record.start_values is not None and record.start_values.has(SystemTagName.CLOCK):
+                clock_start_value = record.start_values[SystemTagName.CLOCK].value
+                if clock_start_value is not None and isinstance(clock_start_value, float) and clock_start_value > 0.1:
+                    clock_value = clock_start_value
+                    break
+
+        if not clock_value > 0.1:  # no instructions yet, so we can use the CLOCK tag current value - which is 0.0 until the first tick
+            clock_tag_value = self._system_tags[SystemTagName.CLOCK].value
+            assert isinstance(clock_tag_value, float)
+            clock_value = clock_tag_value
+
+        if not clock_value > 0.1:
+            # this should not occur when we check tick_number > 0
+            logger.error("Cannot create crash file. No CLOCK tag values are available")
+            return None
+
+        started_date = datetime.fromtimestamp(clock_value)
+        run_id = self.get_run_id()
+        if run_id is None:
+            logger.error("Cannot create crash info. No run_id set")
+            return None
+
+        ci = CrashInfo(
+            uod_name=self.uod.instrument,
+            started_iso=started_date.isoformat(),
+            crashed_iso=datetime.now().isoformat(),
+            error_message=str(exception),
+            uod_filename=self.uod.filename,
+            tick_number=self.tick_number,
+            run_id=run_id,
+            interpreter_state=interpreter_state,
+            #runtime_info=self.tracking.runtimeinfo
+            runtime_info=self.tracking.runtimeinfo.to_crash_data()  # should probably do this elsewhere in order for that to be testable
+            # TODO include running uod commands, we have element_state in place to get them to their state at crash time
+        )
+        return ci
+
+    def resume_from_crash(self, crash_info: CrashInfo):
+        """ Resume from a crash file by setting engine state such that it continues from the crash state.
+
+        This means:
+        - Validate that engine instance is new - we need only support resume on a new engine which simplifies
+          state processing considerably
+        - Apply element_state
+        - ...
+        """
+        logger.info(f"Engine is resuming run {crash_info.run_id} from crash info")
+
+        # these cases should never occur because we should only be called on a new engine
+        # ??? assert self._runstate_started
+        assert self.get_run_id() is None
+        assert not self.has_error_state()
+        assert not self._resumed_from_crash
+
+        # create interpreter with the proper state for resume
+        try:
+            self.method_manager.resume_from_crash(crash_info)  # Note: calls on_interpreter_reset() - do we want that?
+        except Exception:
+            logger.exception("Engine resume from crash failed")
+            raise
+
+        runlog = self.tracking.get_runlog()
+        logger.info(f"Runlog has {len(runlog.items)} entries")
+
+        self._tick_number = crash_info.tick_number
+        self._resumed_from_crash = True
+        self._crash_info = crash_info
+
+        logger.info("Engine resume_from_crash complete")
+
+
+    def _resume_from_crash_post_run(self):
+        # is run after resume_from_crash() on first steady state if resuming from crash
+
+        logger.debug("_resume_from_crash_post_run() started")
+
+        assert self._crash_info is not None
+        crash_info = self._crash_info
+        self._crash_info = None
+        assert isinstance(crash_info, CrashInfo)
+
+        self._runstate_started = True
+        self._runstate_started_time = datetime.fromisoformat(crash_info.started_iso).timestamp()
+        self._runstate_paused = True
+        self._runstate_holding = False
+        self.apply_run_id(crash_info.run_id)
+        self._system_tags[SystemTagName.SYSTEM_STATE].set_value(SystemStateEnum.Paused, self._tick_time)
+        self._system_tags[SystemTagName.METHOD_STATUS].set_value(MethodStatusEnum.OK, self._tick_time)
+        self._system_tags[SystemTagName.RUN_TIME].set_value(0.0, self._tick_time)
+        self._system_tags[SystemTagName.PROCESS_TIME].set_value(0.0, self._tick_time)
+
+        self.tracking.enable()
+        self.emitter.emit_on_crash_resume(crash_info.run_id)
+
+        # TODO apply tracking/runtimeinfo state - still need to add to CrashInfo, method_manager.resume_from_crash should 
+        # probably apply it
+        # TODO apply element state
+
+        logger.info(f"Ready to resume the failed run ({crash_info.run_id}). Unpause the run to continue")
