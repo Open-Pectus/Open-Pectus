@@ -1,15 +1,11 @@
-from dataclasses import asdict, fields
 import decimal
-import json
 import logging
 from pathlib import Path
 import time
-from typing import Any
 import unittest
-from dataclasses import _is_dataclass_instance # pyright: ignore[reportAttributeAccessIssue]
 
 from openpectus.aggregator.routers.dto import ProcessUnitState, ProcessUnitStateEnum
-from openpectus.engine.crash_recovery import CrashInfo, CrashRecovery, get_crash_file_path, get_generic_type_args
+from openpectus.engine.crash_recovery import CrashInfo, CrashRecovery, get_crash_file_path
 
 from openpectus.engine.engine_message_builder import EngineMessageBuilder
 from openpectus.lang.exec.interpreter_models import InterpreterState, InterruptState
@@ -152,7 +148,6 @@ Mark: B
         tv2 = TagValue("t1", value=87)
         assert_equal(tv1, tv2)
 
-        #TODO: Need a discriminator to serialize this properly and maintain TagValueType. Numbers are being changed to strings it seems
         tv3 = TagValue(name="Process Time", value=0.20056120000081137)
         tv4 = TagValue(name="Process Time", value=0.2005612000008113737781201280)
         assert_equal(tv3, tv4)
@@ -228,7 +223,7 @@ Mark: B
         crash_info = create_crash_info(code, crash_instruction="Mark", crash_instruction_argument="A")
         # make sure we're serializing a NullNode
         crash_info.runtime_info._null_node_map["87"] = NullNode("87", "my command")
-        
+
         crash_info.save(test_crash_dir)
         saved_path = crash_info.get_filepath(test_crash_dir)
         assert saved_path.exists()

@@ -1,9 +1,6 @@
 from __future__ import annotations
-import copy
 from dataclasses import (
-    asdict, dataclass, field, fields, is_dataclass,
-    _FIELDS,  # pyright: ignore[reportAttributeAccessIssue]
-    _ATOMIC_TYPES,  # pyright: ignore[reportAttributeAccessIssue]
+    asdict, dataclass, fields,
     _is_dataclass_instance  # pyright: ignore[reportAttributeAccessIssue]
 )
 from datetime import datetime
@@ -65,7 +62,7 @@ class CrashInfo(DataClassJSONMixin):
             if not _is_dataclass_instance(b):
                 logger.error(f"b is not a dataclass but {type(b)}")
                 raise ValueError(f"a must be a dataclass, not {type(b)}")
-            if not a.__class__  == b.__class__:
+            if not a.__class__ == b.__class__:
                 logger.error(f"a and b have different classes?!? {a.__class__} vs {b.__class__}")
                 raise ValueError(f"a and b have different classes?!? {a.__class__} vs {b.__class__}")
 
@@ -238,7 +235,7 @@ class CrashRecovery(EventListener):
 
         print()
         print("A failed Open Pectus Engine run has been detected. Please choose whether to resume or start normally.")
-        #print("One or more crash files from Open Pectus Engine detected. Please choose whether to resume or start normally.")
+        # print("One or more crash files from Open Pectus Engine detected. Please choose whether to resume or start normally.")
         print()
         # Note: question text + yes/no text must fit on a line, otherwise the display gets weird and unreadable
         try:
