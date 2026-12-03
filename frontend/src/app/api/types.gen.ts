@@ -533,6 +533,7 @@ export type UnregisterActiveUserData = {
 export type UnregisterActiveUserResponse = (unknown);
 
 export type GetRecentRunsData = {
+    limit?: number;
     xIdentity?: string;
 };
 

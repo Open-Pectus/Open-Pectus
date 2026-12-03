@@ -1284,6 +1284,15 @@
         "operationId": "get_recent_runs",
         "parameters": [
           {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "title": "Limit"
+            }
+          },
+          {
             "name": "x-identity",
             "in": "header",
             "required": false,

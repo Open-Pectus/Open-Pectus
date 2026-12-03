@@ -182,8 +182,8 @@ class RecentRunRepository(RepositoryBase):
             .where(RecentRun.engine_id == engine_id)
         ).all()
 
-    def get_all(self) -> Iterable[RecentRun]:
-        return self.db_session.scalars(select(RecentRun)).all()
+    def get_all(self, limit: int | None = None) -> Iterable[RecentRun]:
+        return self.db_session.scalars(select(RecentRun).limit(limit)).all()
 
     def get_method_and_state_by_run_id(self, run_id: str) -> RecentRunMethodAndState | None:
         return self.db_session.scalar(select(RecentRunMethodAndState).where(RecentRunMethodAndState.run_id == run_id))
