@@ -122,11 +122,12 @@ async def main_async(args, loop: asyncio.AbstractEventLoop):
 
     crash_recovery = CrashRecovery(args.crash_recovery)
     if crash_recovery.enabled:
-        # enable Ctrl-Break to work as Ctrl-C but also cause crash file creation
-        def crash_on_break(sig, frame):
-            # raise Exception which will be caught as unhandled exception in main async loop and trigger crash file creation
-            raise Exception("SIGBREAK (Ctrl+Break usually)")
-        signal.signal(signal.SIGBREAK, crash_on_break)  # type: ignore
+        # enable Ctrl-Break to work as Ctrl-C but also cause crash file creation - this feature is Windows only
+        if hasattr(signal, 'SIGBREAK'):
+            def crash_on_break(sig, frame):
+                # raise Exception which will be caught as unhandled exception in main async loop and trigger crash file creation
+                raise Exception("SIGBREAK (Ctrl+Break usually)")
+            signal.signal(signal.SIGBREAK, crash_on_break)  # type: ignore
 
         # if crash_recovery_file is given, load info from that file
         if args.crash_recovery_file:
