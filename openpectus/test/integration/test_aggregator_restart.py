@@ -14,7 +14,8 @@ from typing import Any
 
 import httpx
 import openpectus.aggregator.main
-import openpectus.engine.configuration.demo_uod
+
+from openpectus.engine.configuration import demo_uod
 from openpectus.aggregator.routers.dto import (
     ProcessUnit,
     ExecutableCommand,
@@ -26,7 +27,10 @@ from openpectus.aggregator.routers.dto import (
 )
 from pydantic import TypeAdapter
 
-logging.basicConfig(level=logging.DEBUG)
+from openpectus.test.util import create_engine_arguments
+
+
+logging.basicConfig(level=logging.DEBUG, force=True)
 logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -187,12 +191,10 @@ class TestAggregatorRestart(TestUsingConsoleAppRunner):
         # Create Open Pectus Engine
         engine = ConsoleAppRunner(
             "pectus-engine",
-            [
-                "--aggregator_port",
-                str(port),
-                "--uod",
-                openpectus.engine.configuration.demo_uod.__file__,
-            ]
+            create_engine_arguments(
+                aggregator_port=port,
+                uod_path=demo_uod.__file__
+            )
         )
 
         # Start engine and wait for it to be ready
@@ -290,12 +292,10 @@ class TestAggregatorRestart(TestUsingConsoleAppRunner):
         # Create Open Pectus Engine
         engine = ConsoleAppRunner(
             "pectus-engine",
-            [
-                "--aggregator_port",
-                str(port),
-                "--uod",
-                os.path.join(os.path.dirname(__file__), "heavy_uod.py"),
-            ]
+            create_engine_arguments(
+                aggregator_port=port,
+                uod_path=os.path.join(os.path.dirname(__file__), "heavy_uod.py")
+            )
         )
 
         # Start engine and wait for it to be ready
@@ -395,7 +395,7 @@ class TestAggregatorRestart(TestUsingConsoleAppRunner):
             time.sleep(10)
 
         # Get "demo_uod.py" code
-        with open(openpectus.engine.configuration.demo_uod.__file__, "r") as base_uod_file:
+        with open(demo_uod.__file__, "r") as base_uod_file:
             base_uod_contents = base_uod_file.read()
 
         # Create n_engines Open Pectus Engines
@@ -407,12 +407,7 @@ class TestAggregatorRestart(TestUsingConsoleAppRunner):
                 temp_uod_file.write(base_uod_contents.replace("DemoUod", f"DemoUod {i}"))
                 engines.append(ConsoleAppRunner(
                     "pectus-engine",
-                    [
-                        "--aggregator_port",
-                        str(port),
-                        "--uod",
-                        temp_uod_filename
-                    ]
+                    create_engine_arguments(aggregator_port=port, uod_path=temp_uod_filename)
                 ))
 
         # Start engines and wait for them to be ready

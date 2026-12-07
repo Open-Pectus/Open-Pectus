@@ -4,7 +4,16 @@
     // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
     "configurations": [
-
+        {
+            "name": "Python: Debug Tests",
+            "type": "debugpy",
+            "request": "launch",
+            "purpose": ["debug-test"],
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            // automatic subProcess attaching does not seem to work that well
+            "subProcess": false 
+        },
         {
             "name": "Engine (debug)",
             "type": "debugpy",

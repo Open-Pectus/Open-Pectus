@@ -62,8 +62,12 @@ class InternalCommandsRegistry:
             try:
                 cmd.cancel()
             except Exception as ex:
-                logger.warning(f"Error during cancel/finalize while disposing command: {cmd.name}: {str(ex)}")
-        self._finalize_instances()
+                logger.warning(f"Error during cancel while disposing command: {cmd.name}: {str(ex)}")
+        for cmd in instances:
+            try:
+                cmd.finalize()
+            except Exception as ex:
+                logger.warning(f"Error during finalize while disposing command: {cmd.name}: {str(ex)}")
 
     def _register_commands(self, engine):
         if len(self._command_map) > 0:
@@ -120,12 +124,6 @@ class InternalCommandsRegistry:
         else:
             logger.warning(f"No command '{command_name}' found to dispose. " +
                            f"Actual commands: {str(list(self._command_instances.keys()))}")
-
-    def _finalize_instances(self):
-        """ Finalize and dispose all command instances. """
-        instances = list(self._command_instances.values())
-        for cmd in instances:
-            cmd.finalize()
 
     def get_command_definitions(self) -> list[CommandDefinition]:
         """ Create and return the list of LSP command definitions that specify how command arguments

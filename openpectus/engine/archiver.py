@@ -105,8 +105,8 @@ class ArchiverTag(Tag):
         self.file_ready = True
 
     def write_tags_row(self):
-        assert self.tags is not None
         if self.file_ready:
+            assert self.tags is not None
             assert self.file_path is not None
             with open(self.file_path, 'at', newline='', encoding=encoding) as f:
                 writer = csv.writer(f, delimiter=delimiter, quoting=quoting, escapechar=escapechar)
