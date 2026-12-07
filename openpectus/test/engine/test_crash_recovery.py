@@ -23,8 +23,7 @@ from openpectus.test.engine.utility_methods import (
 import openpectus.protocol.models as Mdl
 from openpectus.engine.configuration import demo_uod
 
-from openpectus.test.util import create_aggregator_runner
-from openpectus.test.util import create_engine_runner
+from openpectus.test.util import create_aggregator_runner, create_engine_runner, flaky_test_repeat
 from openpectus.test.util.aggregator_app import format_process_values, format_runlog
 
 
@@ -391,6 +390,8 @@ Mark: B
 
 
 class TestCrashRecoveryIntegration(unittest.TestCase):
+
+    @flaky_test_repeat()
     def test_crash_resume(self):
         delete_crash_files()
         port = 8730

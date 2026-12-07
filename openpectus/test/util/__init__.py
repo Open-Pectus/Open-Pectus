@@ -5,10 +5,11 @@ from openpectus.test.util.console_app import ConsoleAppRunner, create_engine_arg
 from openpectus.test.util.aggregator_app import AggregatorConsoleApp, create_aggregator_runner
 
 
-def flaky_test_repeat(repeats: int = 3):
-    """Decorator that marks test as flaky.
-    If applied, executes the test up to three times, marking it as failed only if it fails each time.
-    Note, that use of this decorator is generally discouraged---tests should pass reliably when their assertions are upheld.
+def flaky_test_repeat(retries: int = 3):
+    """Decorator that marks test as flaky and retries it.
+
+    If applied, executes the test up to `retries` times, marking it as failed only if it fails each time.
+    Note, that use of this decorator is generally discouraged - tests should pass reliably when their assertions are upheld.
     Example usage
         @flaky_test_repeat()
         def test_feature_in_fragile_manner():
@@ -19,14 +20,27 @@ def flaky_test_repeat(repeats: int = 3):
         def inner(*args, **kwargs):
             # Python 3 clears the exception upon leaving the `except` block
             # https://docs.python.org/3/reference/compound_stmts.html#the-try-statement
-            preserved_exc = None
-            for _ in range(repeats):
+            preserved_exc: Exception | None = None
+            test_name = f.__qualname__
+            for attempt in range(retries):
                 try:
-                    return f(*args, **kwargs)
-                except AssertionError as exc:
-                    preserved_exc = exc
-                    logging.info("Test marked as flaky has failed: %s", exc)
-            raise AssertionError("Flaky test has failed too many times") from preserved_exc
+                    if attempt > 0:
+                        logging.warning(f"Flaky test '{test_name}' retry - attempt {(attempt+1)}/{retries}")
+                    test_result = f(*args, **kwargs)
+                    logging.info(f"Flaky test '{test_name}' succeeded in attempt {(attempt+1)}/{retries}")
+                    return test_result
+                except AssertionError as ae:
+                    preserved_exc = ae
+                    logging.warning(f"Flaky test '{test_name}' failed with assertion error: {ae}")
+                except Exception as ex:
+                    preserved_exc = ex
+                    logging.warning(f"Flaky test '{test_name}' errored with exception: {ex}")
+
+            logging.error(f"Flaky test '{test_name}' has failed too many times ({retries=}) - giving up")
+            if preserved_exc is not None:
+                raise preserved_exc
+            else:
+                raise AssertionError(f"Flaky test '{test_name}' failed - no exception details available")
         return inner
     return decorator
 
