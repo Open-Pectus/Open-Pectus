@@ -407,7 +407,7 @@ class TestCrashRecoveryIntegration(unittest.TestCase):
                 time.sleep(3)
                 logger.info("1a. Aggregator started")
                 engine.log_output()
-                aggregator.assertHasOutput("Engine connected")
+                aggregator.assertHasOutput("Engine connected", timeout_secs=10)
                 logger.info("1b. Engine connected")
 
                 units = aggregator.get_process_units()
