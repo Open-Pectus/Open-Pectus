@@ -33,6 +33,7 @@ dependencies = [
     "multiprocess==0.70.18",
     "Levenshtein==0.27.3",
     "webpush==1.0.5",
+    "cutie=0.3.2",
     "mashumaro==3.23"
 ]
 
