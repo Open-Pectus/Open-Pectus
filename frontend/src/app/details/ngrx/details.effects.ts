@@ -7,13 +7,9 @@ import { ProcessUnitService, RecentRunsService } from '../../api';
 import { AppSelectors } from '../../ngrx/app.selectors';
 import { selectRouteParam } from '../../ngrx/router.selectors';
 import { PubSubService } from '../../shared/pub-sub.service';
-import { ConfirmDialogService } from '../../shared/confirm-dialog.service';
 import { DetailsRoutingUrlParts } from '../details-routing-url-parts';
 import { DetailsActions } from './details.actions';
 import { DetailsSelectors } from './details.selectors';
-import { UnitControlCommands } from '../unit-control-commands.';
-import { MethodEditorSelectors } from '../method-editor/ngrx/method-editor.selectors';
-import { MethodEditorActions } from '../method-editor/ngrx/method-editor.actions';
 
 // noinspection JSUnusedGlobalSymbols
 @Injectable()
@@ -23,7 +19,6 @@ export class DetailsEffects {
   private processUnitService = inject(ProcessUnitService);
   private recentRunsService = inject(RecentRunsService);
   private pubSubService = inject(PubSubService);
-  private confirm = inject(ConfirmDialogService);
 
   fetchProcessValuesWhenPageInitialized = createEffect(() => this.actions.pipe(
     ofType(DetailsActions.unitDetailsInitialized),
@@ -91,30 +86,9 @@ export class DetailsEffects {
     ofType(DetailsActions.processUnitCommandButtonClicked),
     concatLatestFrom(() => [
       this.store.select(DetailsSelectors.processUnitId),
-      this.store.select(MethodEditorSelectors.isDirty),
     ]),
-    mergeMap(async ([{command}, unitId, methodIsDirty]) => {
+    mergeMap(async ([{command}, unitId]) => {
       if(unitId === undefined) return DetailsActions.controlCommandExecutionCancelled();
-      if(command === UnitControlCommands.Start && methodIsDirty) {
-        const saveAndStart = 'Save & Start';
-        const revertChangesAndStart = 'Revert changes & Start';
-        const cancel = 'Cancel';
-        const choice = await this.confirm.ask('You have unsaved changes how do you want to proceed?',
-          [saveAndStart, revertChangesAndStart, cancel]);
-        if(choice === saveAndStart) {
-          //First subscribe to event, then await to ensure the event will be caught always.
-          const saveDone = firstValueFrom(this.actions.pipe(ofType(MethodEditorActions.modelSaved)));
-          this.store.dispatch(MethodEditorActions.saveButtonClicked());
-          await saveDone;
-        } else if(choice === revertChangesAndStart) {
-          const revertDone = firstValueFrom(this.actions.pipe(ofType(MethodEditorActions.methodFetchedDueToRefresh)));
-          this.store.dispatch(MethodEditorActions.methodRefreshRequested({unitId}));
-          await revertDone;
-        } else if(choice === cancel) {
-          return DetailsActions.controlCommandExecutionCancelled();
-        }
-      }
-
       try {
         await firstValueFrom(this.processUnitService.executeControlButtonCommand({
           unitId, requestBody: {command, source: 'unit_button'},
