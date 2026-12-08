@@ -4,7 +4,7 @@ from queue import Empty, Queue
 
 from openpectus.engine.models import EngineCommandEnum
 from openpectus.lang.exec.commands import CommandRequest
-from openpectus.lang.exec.errors import EngineError
+from openpectus.lang.exec.errors import CrashError, EngineError
 from openpectus.lang.exec.pinterpreter import Tracking
 from openpectus.lang.exec.uod import UnitOperationDefinitionBase, UodCommand
 from openpectus.engine.internal_commands import InternalCommandsRegistry, InternalEngineCommand
@@ -113,6 +113,8 @@ class CommandManager():
             logger.error(f"Error executing command: '{latest_cmd}'. Command failed with error: {ve}", exc_info=True)
             frontend_logger.error(f"Command '{latest_cmd}' failed: {ve}")
             raise
+        except CrashError:
+            raise
         except Exception:
             logger.error(f"Error executing command: '{latest_cmd}'", exc_info=True)
             frontend_logger.error(f"Error executing command: '{latest_cmd}'")
@@ -136,6 +138,9 @@ class CommandManager():
                 self._execute_internal_command(cmd_request)
             else:
                 self._execute_uod_command(cmd_request)
+        except CrashError:
+            self.tracking.mark_completed(cmd_request)
+            raise
         except Exception:
             self.tracking.mark_failed(cmd_request)
             logger.error(f"Error running command '{cmd_request.name}'", exc_info=True)
@@ -274,6 +279,9 @@ class CommandManager():
                 self.tracking.mark_completed(cmd_request)
                 self._finalize_command(cmd_request, uod_command)
                 logger.debug(f"Command {cmd_request.name} finalized")
+
+        except CrashError:
+            raise
 
         except Exception:
             # handle error locally because we need specific command cleanup

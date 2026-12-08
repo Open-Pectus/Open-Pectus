@@ -197,7 +197,7 @@ class Method(ProtocolModel):
 
     @staticmethod
     def from_parser_method(method: ParserMethod) -> Method:
-        return Method(lines=[MethodLine(id=line.id, content=line.content) for line in method.lines],version=method.version)
+        return Method(lines=[MethodLine(id=line.id, content=line.content) for line in method.lines], version=method.version)
 
 
 class MethodState(ProtocolModel):

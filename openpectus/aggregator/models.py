@@ -34,7 +34,7 @@ UodDefinition = Mdl.UodDefinition
 
 
 class Method(Mdl.Method):
-    tags: str
+    tags: str = ''  # default value so old recent runs before this addition can be loaded
     version: int
     last_author: str
 

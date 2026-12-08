@@ -49,6 +49,10 @@ class EventListener:
         """ Is invoked by the Start command when method is started. """
         pass
 
+    def on_crash_resume(self, run_id: str):
+        """ Is invoked when a method is resumed after a crash. """
+        pass
+
     def on_block_start(self, block_info: BlockInfo):
         """ Invoked just after a new block is started, before on_tick,
             in the same engine tick.
@@ -158,6 +162,10 @@ class PerformanceTimer(EventListener):
         with self:
             self._listener.on_start(run_id)
 
+    def on_crash_resume(self, run_id: str):
+        with self:
+            self._listener.on_crash_resume(run_id)
+
     def on_block_start(self, block_info: BlockInfo):
         with self:
             self._listener.on_block_start(block_info)
@@ -241,6 +249,18 @@ class EventEmitter:
         else:
             self._listeners.append(listener)
 
+    def remove_listener(self, listener: EventListener):
+        to_remove: EventListener | None = None
+        for _l in self._listeners:
+            if isinstance(_l, PerformanceTimer):
+                if _l._listener is listener:
+                    to_remove = _l
+            else:
+                if _l is listener:
+                    to_remove = _l
+        if to_remove is not None:
+            self._listeners.remove(to_remove)
+
     def emit_on_engine_configured(self):
         for listener in self._listeners:
             try:
@@ -259,6 +279,19 @@ class EventEmitter:
                 listener.on_start(run_id)
             except Exception:
                 logger.error(f"on_engine_start failed for listener '{listener}'", exc_info=True)
+
+    def emit_on_crash_resume(self, run_id: str):
+        logger.debug("emit_on_crash_resume")
+        for listener in self._listeners:
+            try:
+                listener._on_before_start(run_id)
+            except Exception:
+                logger.error(f"on_before_start failed for listener '{listener}'", exc_info=True)
+        for listener in self._listeners:
+            try:
+                listener.on_crash_resume(run_id)
+            except Exception:
+                logger.error(f"on_crash_resume failed for listener '{listener}'", exc_info=True)
 
     def emit_on_tick(self, tick_time: float, increment_time: float):
         for listener in self._listeners:

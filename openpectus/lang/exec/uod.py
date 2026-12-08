@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 from inspect import _ParameterKind, Parameter
 import logging
+from os import path
 import re
 from typing import Any, Callable, Literal, Tuple
 import sys
@@ -438,6 +440,18 @@ The process values of PlotAxis '{plot_axis.label}' have the following units: {ta
             system_commands=[],
             tags=tags
         )
+
+    def get_file_hash(self) -> str:
+        if not path.exists(self.filename):
+            logger.warning(f"Uod filename '{self.filename}' does not exist. Returning empty uod hash value")
+            return ""
+        try:
+            with open(self.filename, "rb") as f:
+                hash = hashlib.md5(f.read()).hexdigest()
+                return hash
+        except Exception:
+            logger.exception(f"Failed to read/hash uod filename '{self.filename}'")
+            return ""
 
 
 INIT_FN = Callable[[], None]
