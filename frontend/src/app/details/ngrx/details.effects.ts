@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { concatLatestFrom } from '@ngrx/operators';
 import { Store } from '@ngrx/store';
-import { catchError, delay, EMPTY, filter, firstValueFrom, map, mergeMap, of, switchMap, takeUntil } from 'rxjs';
+import { catchError, delay, EMPTY, filter, map, mergeMap, of, switchMap, takeUntil } from 'rxjs';
 import { ProcessUnitService, RecentRunsService } from '../../api';
 import { AppSelectors } from '../../ngrx/app.selectors';
 import { selectRouteParam } from '../../ngrx/router.selectors';
@@ -84,19 +84,13 @@ export class DetailsEffects {
 
   executeUnitControlCommandWhenButtonClicked = createEffect(() => this.actions.pipe(
     ofType(DetailsActions.processUnitCommandButtonClicked),
-    concatLatestFrom(() => [
-      this.store.select(DetailsSelectors.processUnitId),
-    ]),
-    mergeMap(async ([{command}, unitId]) => {
-      if(unitId === undefined) return DetailsActions.controlCommandExecutionCancelled();
-      try {
-        await firstValueFrom(this.processUnitService.executeControlButtonCommand({
-          unitId, requestBody: {command, source: 'unit_button'},
-        }));
-        return DetailsActions.controlCommandExecutionSucceeded();
-      } catch {
-        return DetailsActions.controlCommandExecutionFailed();
-      }
+    concatLatestFrom(() => this.store.select(DetailsSelectors.processUnitId)),
+    switchMap(([{command}, unitId]) => {
+      if(unitId === undefined) return of(DetailsActions.controlCommandExecutionCancelled());
+      return this.processUnitService.executeControlButtonCommand({unitId, requestBody: {command, source: 'unit_button'}}).pipe(
+        map(() => DetailsActions.controlCommandExecutionSucceeded()),
+        catchError(() => of(DetailsActions.controlCommandExecutionFailed()))
+      );
     }),
   ));
 
