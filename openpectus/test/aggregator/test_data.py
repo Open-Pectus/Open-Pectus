@@ -111,13 +111,15 @@ class DatabaseTest(unittest.TestCase):
         schemas = json.dumps(self.collect_stored_data_schemas(), sort_keys=True)
         current = hashlib.sha256(schemas.encode()).hexdigest()[:12]
         script = ScriptDirectory.from_config(get_modified_alembic_config())
-        declared = next((rev.module.json_schema_hash for rev in script.walk_revisions()  
-                         if hasattr(rev.module, "json_schema_hash")), None)
+        declaring = next((rev for rev in script.walk_revisions()
+                            if hasattr(rev.module, "json_schema_hash")), None)
+        declared = declaring.module.json_schema_hash if declaring else None
         self.assertEqual(declared, current,
             "The format of some data stored as JSON or Enum in a database column has changed. " +
             "Please make sure any necessary migration is in place. " +
-            f"Then add the following variable to the latest Alembic revision: json_schema_hash = '{current}'")
-
+            f"Currently declared hash is: '{declared}' in revision '{declaring.revision if declaring else None}'. " +
+            f"If necessary migrations are in place, then add the following variable to the latest Alembic revision: json_schema_hash = '{current}'")
+        
     def test_create_row_scoped(self):
         init_db()
 
