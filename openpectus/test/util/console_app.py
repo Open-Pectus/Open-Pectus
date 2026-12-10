@@ -187,8 +187,8 @@ class ConsoleAppRunner():
 def create_engine_arguments(
         aggregator_port: int,
         uod_path: str,
-        crash_recovery_dir: str = "",
-        crash_recovery_file: str = ""
+        # crash_recovery_dir: str = "",
+        # crash_recovery_file: str = ""
 ) -> list[str]:
     """ Create arguments list for Engine console app runner
 
@@ -197,25 +197,25 @@ def create_engine_arguments(
             The port aggregator runs on
         uod_path (str, required)
             Path to uod file
-        crash_recovery_dir (str, optional)
-            Path to use for crash recovery. Specify the empty string to disable crash recovery (default).
-            This can be beneficial during tests because if crash files exist, the engine starts up with
-            interactive questions about starting in crash recovery mode)
-        crash_recovery_file (str, optional)
-            If specified, skips the crash recovery menu and starts crash recovery from the specified crash file
+#        crash_recovery_dir (str, optional)
+#            Path to use for crash recovery. Specify the empty string to disable crash recovery (default).
+#            This can be beneficial during tests because if crash files exist, the engine starts up with
+#            interactive questions about starting in crash recovery mode)
+#        crash_recovery_file (str, optional)
+#            If specified, skips the crash recovery menu and starts crash recovery from the specified crash file
     """
     return [
         "--aggregator_port", str(aggregator_port),
         "--uod", uod_path,
-        "--crash_recovery", crash_recovery_dir,
-        "--crash_recovery_file", crash_recovery_file,
+        # "--crash_recovery", crash_recovery_dir,
+        # "--crash_recovery_file", crash_recovery_file,
     ]
 
 def create_engine_runner(
         aggregator_port: int,
         uod_path: str,
-        crash_recovery_dir: str = "",
-        crash_recovery_file: str = "",
+        # crash_recovery_dir: str = "",
+        # crash_recovery_file: str = "",
         logger: logging.Logger | None = None
         ) -> ConsoleAppRunner:
     """ Create Engine console app runner
@@ -225,22 +225,21 @@ def create_engine_runner(
             The port aggregator runs on
         uod_path (str, required)
             Path to uod file
-        crash_recovery_dir (str, optional, default: "")
-            Path to use for crash recovery. Specify the empty string to disable crash recovery (default).
-            This is what we want during tests because if crash files exist, the engine starts up with
-            interactive questions about starting in crash recovery mode) The exception is if actually
-            testing crash recovery.
-        crash_recovery_file (str, optional)
-            If specified, skips the crash recovery menu and starts crash recovery from the specified crash file
+#        crash_recovery_dir (str, optional, default: "")
+#            Path to use for crash recovery. Specify the empty string to disable crash recovery (default).
+#            This is what we want during tests because if crash files exist, the engine starts up with
+#            interactive questions about starting in crash recovery mode) The exception is if actually
+#            testing crash recovery.
+#        crash_recovery_file (str, optional)
+#            If specified, skips the crash recovery menu and starts crash recovery from the specified crash file
         logger to use for ConsoleAppRunner debugging
     """
 
     args = create_engine_arguments(
             aggregator_port,
             uod_path,
-            crash_recovery_dir,
-            crash_recovery_file=crash_recovery_file)
+            # crash_recovery_dir,
+            # crash_recovery_file=crash_recovery_file
+    )
 
-    #return ConsoleAppRunner(program="pectus-engine", args=args, logger=logger)
-    # workaround for pectus-engine.exe being blocked by windows protection - revert to the above when blocking is fixed
     return ConsoleAppRunner(program="python", args=["openpectus/engine/main.py"] + args, name="Pectus Engine", logger=logger)

@@ -1,11 +1,10 @@
 import asyncio
-from functools import partial
 import logging
 from argparse import ArgumentParser, BooleanOptionalAction
 import importlib.util
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-import signal
+#import signal
 from typing import Literal
 from itertools import chain
 import sys
@@ -14,13 +13,13 @@ import os
 import multiprocess
 
 from openpectus import log_setup_colorlog, sentry, __version__, build_number
-from openpectus.engine.crash_recovery import CrashInfo, CrashRecovery
+#from openpectus.engine.crash_recovery import CrashInfo, CrashRecovery
 from openpectus.engine.engine import Engine
 from openpectus.engine.engine_message_handlers import EngineMessageHandlers
 from openpectus.engine.engine_message_builder import EngineMessageBuilder
 from openpectus.engine.hardware import NullHardware
 from openpectus.engine.hardware_recovery import ErrorRecoveryConfig, ErrorRecoveryDecorator
-from openpectus.lang.exec.errors import CrashError
+#from openpectus.lang.exec.errors import CrashError
 from openpectus.lang.exec.tags import SystemTagName, create_system_tags
 from openpectus.lang.exec.uod import UnitOperationDefinitionBase
 from openpectus.protocol.engine_dispatcher import EngineDispatcher
@@ -83,20 +82,20 @@ def get_arg_parser():
                         help="Secret used to get access to aggregator")
     parser.add_argument("-ignore", "--ignore_version_error", required=False, default=False,
                         help="If True, informs aggregator to ignore any protocol version conflicts and allow connection")
-    parser.add_argument("-cr", "--crash_recovery", required=False, default=default_crash_recovery_dir,
-                        help="Enable crash recovery. This path will be checked for crash recovery files on startup and the user will have the " +
-                        " option to start in crash recovery mode. Specify an empty string to disable crash recovery." +
-                        f"By default, crash recovery is enabled, with the path '{default_crash_recovery_dir}'")
-    parser.add_argument("-cr_file", "--crash_recovery_file", required=False, default="",
-                        help="Skips the crash recovery menu and immediately select and recover from the given " +
-                        "crash file path. Requires that crash recovery is enabled.")
+    # parser.add_argument("-cr", "--crash_recovery", required=False, default=default_crash_recovery_dir,
+    #                     help="Enable crash recovery. This path will be checked for crash recovery files on startup and the user will have the " +
+    #                     " option to start in crash recovery mode. Specify an empty string to disable crash recovery." +
+    #                     f"By default, crash recovery is enabled, with the path '{default_crash_recovery_dir}'")
+    # parser.add_argument("-cr_file", "--crash_recovery_file", required=False, default="",
+    #                     help="Skips the crash recovery menu and immediately select and recover from the given " +
+    #                     "crash file path. Requires that crash recovery is enabled.")
 
     return parser
 
 
 engine: Engine | None = None
 runner: EngineRunner | None = None
-crash_recovery: CrashRecovery | None = None
+#crash_recovery: CrashRecovery | None = None
 
 def run_validations(uod: UnitOperationDefinitionBase) -> bool:
     try:
@@ -118,36 +117,36 @@ def run_validations(uod: UnitOperationDefinitionBase) -> bool:
 async def main_async(args, loop: asyncio.AbstractEventLoop):
     global engine, runner, crash_recovery
     uod: UnitOperationDefinitionBase | None = None
-    crash_info: CrashInfo | None = None
+    # crash_info: CrashInfo | None = None
 
-    crash_recovery = CrashRecovery(args.crash_recovery)
-    if crash_recovery.enabled:
-        # enable Ctrl-Break to work as Ctrl-C but also cause crash file creation - this feature is Windows only
-        if hasattr(signal, 'SIGBREAK'):
-            def crash_on_break(sig, frame):
-                # raise Exception which will be caught as unhandled exception in main async loop and trigger crash file creation
-                raise Exception("SIGBREAK (Ctrl+Break usually)")
-            signal.signal(signal.SIGBREAK, crash_on_break)  # type: ignore
+    # crash_recovery = CrashRecovery(args.crash_recovery)
+    # if crash_recovery.enabled:
+    #     # enable Ctrl-Break to work as Ctrl-C but also cause crash file creation - this feature is Windows only
+    #     if hasattr(signal, 'SIGBREAK'):
+    #         def crash_on_break(sig, frame):
+    #             # raise Exception which will be caught as unhandled exception in main async loop and trigger crash file creation
+    #             raise Exception("SIGBREAK (Ctrl+Break usually)")
+    #         signal.signal(signal.SIGBREAK, crash_on_break)  # type: ignore
 
-        # if crash_recovery_file is given, load info from that file
-        if args.crash_recovery_file:
-            if os.path.exists(args.crash_recovery_file):
-                crash_info = crash_recovery.get_recovery_file_from_path(args.crash_recovery_file)
-            else:
-                raise FileNotFoundError("The specified crash recovery file '{args.crash_recovery_file}' was not found")
-            if crash_info is None:
-                raise ValueError(f"Invalid crash recovery file specified: {args.crash_recovery_file}")
-        # if crash files exist, offer user a menu to select from and load info from selected file
-        elif crash_recovery.has_crash_files():
-            if crash_recovery.show_and_await_selection():
-                crash_info = crash_recovery.selected_crash_file
+    #     # if crash_recovery_file is given, load info from that file
+    #     if args.crash_recovery_file:
+    #         if os.path.exists(args.crash_recovery_file):
+    #             crash_info = crash_recovery.get_recovery_file_from_path(args.crash_recovery_file)
+    #         else:
+    #             raise FileNotFoundError("The specified crash recovery file '{args.crash_recovery_file}' was not found")
+    #         if crash_info is None:
+    #             raise ValueError(f"Invalid crash recovery file specified: {args.crash_recovery_file}")
+    #     # if crash files exist, offer user a menu to select from and load info from selected file
+    #     elif crash_recovery.has_crash_files():
+    #         if crash_recovery.show_and_await_selection():
+    #             crash_info = crash_recovery.selected_crash_file
 
-        # resume from crash_info instance
-        if crash_info is not None:
-            uod = create_uod(uod_filepath=crash_info.uod_filename)
-            engine = Engine(uod, enable_archiver=True)
-            engine.resume_from_crash(crash_info)
-            crash_recovery.register_for_completed_run(crash_info.run_id, engine.emitter)
+    #     # resume from crash_info instance
+    #     if crash_info is not None:
+    #         uod = create_uod(uod_filepath=crash_info.uod_filename)
+    #         engine = Engine(uod, enable_archiver=True)
+    #         engine.resume_from_crash(crash_info)
+    #         crash_recovery.register_for_completed_run(crash_info.run_id, engine.emitter)
 
     if engine is None:
         if uod is None:
@@ -354,10 +353,10 @@ def main():
     # resolve relative default paths to absolute paths
     if args.uod == default_uod:
         args.uod = os.path.join(os.path.dirname(__file__), "configuration/demo_uod.py")
-    if args.crash_recovery == default_crash_recovery_dir:
-        args.crash_recovery = os.path.join(os.path.dirname(__file__), "data/crash_recovery")
-        if not os.path.exists(args.crash_recovery):
-            os.mkdir(args.crash_recovery)
+    # if args.crash_recovery == default_crash_recovery_dir:
+    #     args.crash_recovery = os.path.join(os.path.dirname(__file__), "data/crash_recovery")
+    #     if not os.path.exists(args.crash_recovery):
+    #         os.mkdir(args.crash_recovery)
     sentry.init_engine(args.sentry_event_level)
     if args.validate:
         validate_and_exit(args.uod)
@@ -379,13 +378,13 @@ def main():
         loop.run_until_complete(close_async())
     except Exception as ex:
         logger.error("Unhandled exception in main. Stopping.")
-        assert crash_recovery is not None
-        crash_recovery.handle_crash(engine, ex)
+        # assert crash_recovery is not None
+        # crash_recovery.handle_crash(engine, ex)
 
         loop.run_until_complete(close_async())
         logger.info("Application logic completed")
-        if not isinstance(ex, CrashError):
-            logger.exception("Unhandled exception:")
+#        if not isinstance(ex, CrashError):
+        logger.exception("Unhandled exception:")
 
     logger.info("Engine stopped")
 
