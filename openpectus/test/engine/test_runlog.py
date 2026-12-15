@@ -394,6 +394,22 @@ Watch: Block Time > 3s
             instance.run_until_instruction("Mark", state="completed")
 
             self.assertEqual(instance.marks, ['Foo'])
+   
+    def test_runlog_cancel_engine_command_Pause_has_end_values(self):
+        cmd = "Pause: 5s"
+        runner = EngineTestRunner(create_test_uod_local, method=cmd)
+        with runner.run() as instance:
+            self.set_test_instance(instance)
+            instance.start_run()
+            instance.run_until_instruction("Pause", "started")
+
+            item = instance.runtimeinfo.get_runlog().get_item_by_name_or_fail(cmd)
+            instance.engine.cancel_instruction(item.id)
+
+            item = instance.runtimeinfo.get_runlog().get_item_by_name_or_fail(cmd)
+            self.assertTrue(item.cancelled)
+            self.assertIsNotNone(item.end)
+            self.assertGreater(len(item.end_values), 0)
 
     def test_iteration_modification(self):
         # test iteration_modification as used in engine._execute_uod_command
