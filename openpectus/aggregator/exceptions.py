@@ -7,3 +7,6 @@ class AggregatorCallerException(AggregatorException):
 
 class AggregatorInternalException(AggregatorException):
     pass
+
+class AggregatorInvalidRegistrationStateException(AggregatorException):
+    pass

@@ -27,7 +27,9 @@ from openpectus.aggregator.routers.dto import (
 )
 from pydantic import TypeAdapter
 
-from openpectus.test.util import create_engine_arguments
+from openpectus.test.util import create_engine_arguments, flaky_test_retry
+from openpectus.test.util.aggregator_app import create_aggregator_runner, tick_times_from_plotlog
+from openpectus.test.util.console_app import create_engine_runner, make_temp_filename
 
 
 logging.basicConfig(level=logging.DEBUG, force=True)
@@ -80,6 +82,7 @@ def tick_times_from_plotlog(plot_log: PlotLog) -> set[float]:
         for value in entry.values:
             tick_times.add(value.tick_time)
     return tick_times
+
 
 
 class ConsoleAppRunner:
@@ -160,112 +163,199 @@ class TestUsingConsoleAppRunner(unittest.TestCase):
 
 class TestAggregatorRestart(TestUsingConsoleAppRunner):
     @unittest.skipUnless(sys.platform.lower() == "linux", "This test cannot run correctly on Windows.")
-    def test_reconnect_single_engine(self, port: int = 8718):
-        temporary_sqlite_db_filename = tempfile.NamedTemporaryFile(suffix=".sqlite3").name
+    def test_aggregator_restart_with_same_database(self, port: int = 8721):
+        # AggregatorRunner has built in support for tmp database file that is automatically cleaned up.
+        # But when we need more than one instance (because restarting aggregator is a part of the test)
+        # we need to manage the db file manually in the test, like this:
 
-        method = method_from_text("\n".join([
-            "Mark: A",
-            "Wait: 10 s",
-            "Mark: B",
-            "Wait: 10 s",
-            "Mark: C",
-            "Wait: 10 s",
-        ]))
+        # Create a tmp database file name but do not create the file. This matters because database construction 
+        # and migration requires that the file does not exist in advance
+        temp_db_filename = make_temp_filename(suffix=".sqlite3")
+
+        # create aggregator that uses this file
+        aggregator = create_aggregator_runner(port=port, database=temp_db_filename)
+        with aggregator:
+            logger.debug("Starting aggregator")
+            aggregator.start()
+            # verify that migration runs - because its a newly created database
+            aggregator.assertHasOutput("[alembic.runtime.migration] Running upgrade", 20)
+            aggregator.assertHasOutput("Database migration complete")
+
+            #time.sleep(5)
+            #aggregator.log_output()
+
+        logger.debug("Aggregator stopped")
+        logger.debug("Starting aggregator again")
+
+        # Create a new aggregator runner instance - runners cannot be reused
+        aggregator = create_aggregator_runner(port=port, database=temp_db_filename)
+        with aggregator:
+            aggregator.start()
+
+            aggregator.assertHasOutput("Database migration complete", 20)
+            # verify that no migrations run - because the db is reused and migrations are already applied
+            assert "[alembic.runtime.migration] Running upgrade" not in aggregator.output
+
+            aggregator.log_output()
+
+
+
+    def test_aggregator_input(self, port=8722):
+        aggregator = create_aggregator_runner(port=port)
+        with aggregator:
+            aggregator.start()
+            aggregator.assertHasOutput("Database migration complete", 20)
+            time.sleep(3)
+            logger.debug("log output after migration")
+            aggregator.log_output()
+            aggregator.clear_output()
+
+            time.sleep(3)
+            logger.debug("1. Sending foo")
+            aggregator.send_input("foo")
+            time.sleep(3)
+            # aggregator.log_output()
+            aggregator.assertHasOutput("Running incoming test command: 'foo'")
+
+            time.sleep(3)
+            logger.debug("2. Sending bar")
+            aggregator.send_input("bar")
+            time.sleep(3)
+            #aggregator.log_output()
+            aggregator.assertHasOutput("Unknown test command: 'bar'")
+
+            logger.debug("3. Sending stop")
+            aggregator.send_input("stop")
+            time.sleep(3)
+            aggregator.assertHasOutput("Running incoming test command: 'stop'")
+            logger.debug("log output")
+            aggregator.log_output()
+
+            if aggregator._process:
+                logger.debug(f"3. Process poll: {aggregator._process.poll()}")
+
+            time.sleep(15)
+            if aggregator._process:
+                logger.debug(f"4. Process poll: {aggregator._process.poll()}")
+
+        logger.debug("5. log output after stop")
+        if aggregator._process:
+            logger.debug(f"5. Process poll: {aggregator._process.poll()}")
+        aggregator.log_output()
+
+    def test_reconnect_single_engine(self, port: int = 8718):
+        temp_db_filename = make_temp_filename(suffix=".sqlite3")
+
+        method = Method.from_pcode("""\
+Mark: A
+Wait: 10s
+Mark: B
+Wait: 10s
+Mark: C
+Wait: 10s
+""")
 
         # Start aggregator via python (not via command script) to enable py-spy profiling
-        aggregator = ConsoleAppRunner(
-            "python",
-            [
-                openpectus.aggregator.main.__file__,
-                "--port",
-                str(port),
-                "--database",
-                temporary_sqlite_db_filename,
-            ]
-        )
-        logger.debug("Starting aggregator")
-        aggregator.start()
-        self.assertHasOutput(aggregator, "Starting Open Pectus Aggregator")
-        logger.debug(f"Aggregator started http://127.0.0.1:{port}")
+        aggregator = create_aggregator_runner(port, database=temp_db_filename)
+        engine = create_engine_runner(port, demo_uod.__file__)
+        with engine:
+            with aggregator:
+                logger.debug("1. Starting aggregator")
+                aggregator.start()
+                aggregator.assertHasOutput("Starting Open Pectus Aggregator")
 
-        # Create Open Pectus Engine
-        engine = ConsoleAppRunner(
-            "pectus-engine",
-            create_engine_arguments(
-                aggregator_port=port,
-                uod_path=demo_uod.__file__
-            )
-        )
+                # Start engine and wait for it to be ready
+                logger.debug("Starting engine")
+                engine.start()
 
-        # Start engine and wait for it to be ready
-        logger.debug("Starting engine")
-        engine.start()
-        self.assertHasOutput(engine, "Starting engine on first steady-state")
-        logger.debug("Engine ready for run to start")
+                # time.sleep(3)
+                # aggregator.log_output()
+                # engine.log_output()
 
-        # Check process unit is ready
-        process_units = get_process_units(port)
-        assert len(process_units) == 1
-        process_unit = process_units[0]
-        self.assertEqual(process_unit.state.state, ProcessUnitStateEnum.READY)
+                engine.assertHasOutput("Starting engine on first steady-state", timeout_secs=20)
+                logger.debug("2. Engine ready for run to start")
 
-        # Set method
-        logger.debug("Setting method")
-        set_method_on_process_unit(port, method, process_unit)
-        self.assertHasOutput(engine, "Incomming set_method command from aggregator")
+                # Check process unit is ready
+                process_units = aggregator.get_process_units()
+                assert len(process_units) == 1
+                process_unit = process_units[0]
+                self.assertEqual(process_unit.state.state, ProcessUnitStateEnum.READY)
+                unit_id = process_unit.id
 
-        # Start run
-        logger.debug("Starting run")
-        execute_command_on_process_unit(port, "Start", process_unit)
-        self.assertHasOutput(engine, "Archiver started")
-        logger.debug("Runs started")
-        time.sleep(10)
+                # Set method
+                logger.debug("3. Setting method")
+                aggregator.set_method(method, unit_id)
+                engine.assertHasOutput("Incomming set_method command from aggregator")
 
-        # Get plotlog before stopping aggregator
-        plot_log_before_stop = get_plot_log_on_process_unit(port, process_unit)
+                # Start run
+                logger.debug("4. Starting run")
+                aggregator.execute_control_button_command("Start", unit_id)
+                engine.assertHasOutput("Archiver started")
+                logger.debug("Runs started")
+                time.sleep(10)
 
-        # Stop aggregator for a while so all engines lose connection
-        logger.debug("Stopping aggregator for a while")
-        aggregator.stop()
-        self.assertHasOutput(engine, "Changing state: Failed -> Disconnected", 10)
-        logger.debug("Engine lost connection to aggregator")
+                # Get plotlog before stopping aggregator
+                plot_log = aggregator.get_plot_log(unit_id)
+                logger.debug(f"plot_log_before_stop: {len(plot_log.entries)} entries")
 
-        time.sleep(10)
+                # Stop aggregator for a while so all engines lose connection
+                logger.debug("5. Stopping aggregator for a while")
 
-        # Start aggregator again and wait for all engines to reconnect
-        logger.debug("Starting aggregator again")
-        aggregator.start()
-        self.assertHasOutput(aggregator, "Starting Open Pectus Aggregator")
-        logger.debug("Aggregator started again")
-        self.assertHasOutput(engine, "Changing state: CatchingUp -> Reconnected", 15)
-        logger.debug("Engine reconnected")
-        aggregator_method = get_method_on_process_unit(port, process_unit)
+            # aggregator stopped
+            time.sleep(5)
 
-        # Check that aggregator knows of the method on the engine
-        for a, b in zip(aggregator_method.lines, method.lines):
-            self.assertEqual(a.id, b.id)
-            self.assertEqual(a.content, b.content)
+            engine.assertHasOutput("Changing state: Failed -> Disconnected", 10)
+            logger.debug("6. Engine lost connection to aggregator")
 
-        # Check that plot log after restart has all the points from
-        # before the restart and that it is larger.
-        plot_log_after_aggregator_restart = get_plot_log_on_process_unit(port, process_unit)
-        self.assertTrue(
-            tick_times_from_plotlog(plot_log_before_stop).issubset(
-                tick_times_from_plotlog(plot_log_after_aggregator_restart)
-            )
-        )
-        self.assertGreater(
-            len(tick_times_from_plotlog(plot_log_after_aggregator_restart)),
-            len(tick_times_from_plotlog(plot_log_before_stop))
-        )
+            time.sleep(2)
+            logger.debug("Aggregator output after stop")
+            aggregator.log_output()
 
-        # Stop run
-        logger.debug("Stopping run")
-        execute_command_on_process_unit(port, "Stop", process_unit)
-        self.assertHasOutput(engine, "Stopped", 30)
-        logger.debug("Engines stopped run")
-        engine.stop()
-        aggregator.stop()
+            time.sleep(10)
+
+            aggregator = create_aggregator_runner(port, database=temp_db_filename)
+            with aggregator:
+                # Start aggregator again and wait for all engines to reconnect
+                logger.debug("7. Starting aggregator again")
+                aggregator.start()
+                aggregator.assertHasOutput("Starting Open Pectus Aggregator")
+                logger.debug("8. Aggregator started again")
+                engine.assertHasOutput("Changing state: CatchingUp -> Reconnected", 15)
+                logger.debug("9. Engine reconnected")
+                aggregator_method = aggregator.get_method(unit_id)
+
+                # Check that aggregator knows of the method on the engine
+                for a, b in zip(aggregator_method.lines, method.lines):
+                    self.assertEqual(a.id, b.id)
+                    self.assertEqual(a.content, b.content)
+                logger.debug("10. Aggregator 2 method matches")
+
+                logger.debug("Aggregator 2 output")
+                aggregator.log_output()
+
+                # Check that plot log after restart has all the points from
+                # before the restart and that it is larger.
+                plot_log_after_aggregator_restart = aggregator.get_plot_log(unit_id)
+                logger.debug(f"plot_log_after_aggregator_restart: {len(plot_log_after_aggregator_restart.entries)} entries")
+                #logger.debug(f"{plot_log_after_aggregator_restart=}")
+                self.assertTrue(len(plot_log_after_aggregator_restart.entries) > 0, "Aggregator has no plotlog entries after restart")
+                self.assertTrue(
+                    tick_times_from_plotlog(plot_log).issubset(
+                        tick_times_from_plotlog(plot_log_after_aggregator_restart)
+                    )
+                )
+                self.assertGreater(
+                    len(tick_times_from_plotlog(plot_log_after_aggregator_restart)),
+                    len(tick_times_from_plotlog(plot_log))
+                )
+
+                # Stop run
+                logger.debug("Stopping run")
+                aggregator.execute_control_button_command("Stop", unit_id)
+                engine.assertHasOutput("Stopped", 30)
+                logger.debug("Engines stopped run")
+        logger.debug("Test complete")
+
 
     @unittest.skipIf(bool(os.environ.get("OPENPECTUS_INTEGRATION_SKIP_SLOW_TESTS")),
                      reason="Skipping slow tests as configured")

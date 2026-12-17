@@ -10,10 +10,16 @@ import openpectus.protocol.aggregator_messages as AM
 import openpectus.protocol.engine_messages as EM
 import openpectus.protocol.messages as M
 from openpectus.aggregator.data import database
-from openpectus.aggregator.data.repository import RecentRunRepository, PlotLogRepository, RecentEngineRepository, WebPushRepository, PersistedMethodRepository
-from openpectus.aggregator.exceptions import AggregatorCallerException, AggregatorInternalException
+from openpectus.aggregator.data.repository import (
+    RecentRunRepository,
+    PlotLogRepository,
+    RecentEngineRepository,
+    WebPushRepository,
+    PersistedMethodRepository,
+)
+from openpectus.aggregator.exceptions import AggregatorCallerException, AggregatorInternalException, AggregatorInvalidRegistrationStateException
 from openpectus.aggregator.frontend_publisher import FrontendPublisher, PubSubTopic
-from openpectus.aggregator.models import Contributor, EngineData, NotificationScope
+from openpectus.aggregator.models import Contributor, EngineData, NotificationScope, RunData
 from openpectus.aggregator.webpush_publisher import WebPushPublisher, WebPushNotification, NotificationTopic
 from openpectus.protocol.aggregator_dispatcher import AggregatorDispatcher
 from openpectus.protocol.models import SystemTagName, MethodStatusEnum
@@ -33,36 +39,64 @@ class FromEngine:
     def __str__(self) -> str:
         return f'{self.__class__.__name__}(engine_data_map={self._engine_data_map}, publisher={self.publisher})'
 
-    def register_engine_data(self, engine_data: EngineData):
+    def register_engine_data(self, engine_data: EngineData, engine_reconnected: bool, engine_run_id: str | None):
         engine_id = engine_data.engine_id
         logger.debug(f"Data for engine {engine_id} registered")
         self._engine_data_map[engine_id] = engine_data
 
-        self._try_restore_reconnected_engine_data(engine_data)
+        with database.create_scope():
+            repo_recent_engine = RecentEngineRepository(database.scoped_session())
+            recent_engine = repo_recent_engine.get_recent_engine_by_engine_id(engine_id)
+            if recent_engine is None:
+                logger.info("No recent engine data found")
+            else:
+                logger.info(f"Recent engine data found: {recent_engine}")
+            recent_run = None
+            if engine_run_id is not None:
+                repo_recent_run = RecentRunRepository(database.scoped_session())
+                recent_run = repo_recent_run.get_by_run_id(engine_run_id)
+
+            if engine_reconnected:  # engine has been running the whole time so it has correct and up-to-date data
+                logger.info(f"Engine {engine_id} has reconnected with run {engine_run_id}")
+                logger.info(f"Recent engine available: {recent_engine is not None}")
+                logger.info(f"Recent run available: {recent_run is not None}")
+                if engine_run_id is None:  # Engine has no run
+                    # aggregator should reset
+                    if engine_data.has_run():
+                        # TODO possibly save aborted run
+                        logger.info(f"Reconnected engine has no run, clear aggregator run data for run {engine_data.run_data.run_id}")
+                        engine_data.reset_run()
+                    # recent_engine is irrelevant
+                else:  # Engine has active run
+                    if not engine_data.has_run():  # aggregator was restarted since last connection (or some data error)
+                        run_started = datetime.now(UTC)
+                        if recent_engine is None:
+                            logger.warning("Rebuilding missing run_data, no recent_engine available")
+                        elif recent_engine.run_id != engine_run_id:
+                            logger.warning(f"Rebuilding missing run_data, recent_engine available but with different run {recent_engine.run_id}")
+                        else:
+                            logger.info("Rebuilding missing run data from recent engine")
+                            if recent_engine.run_started is not None:
+                                run_started = recent_engine.run_started
+                        engine_data.run_data = RunData.empty(engine_run_id, run_started)
+                    elif engine_data.run_data.run_id != engine_run_id:
+                        # TODO possibly save aborted run
+                        logger.warning("Replacing obsolete run_data")
+                        engine_data.reset_run()
+                        engine_data.run_data = RunData.empty(engine_run_id, datetime.now(UTC))
+                    if recent_engine is not None and recent_engine.run_id == engine_run_id:
+                        engine_data.contributors = set(recent_engine.contributors)
+            else:  # engine has just started
+                if engine_run_id is not None:
+                    engine_data.reset_run()
+                    raise AggregatorInvalidRegistrationStateException(
+                        f"Engine is not reconnected but has active run {engine_run_id}. This is not supported")
+                else:
+                    if engine_data.has_run():
+                        logger.info(f"Connected engine has no run, clearing aggregator run data for run {engine_data.run_data.run_id}")
+                        engine_data.reset_run()
 
         asyncio.create_task(self.publisher.publish_control_state_changed(engine_data.engine_id))
-
-    def _try_restore_reconnected_engine_data(self, engine_data: EngineData):
-        engine_id = engine_data.engine_id
-        logger.debug(f"Trying to restore engine data for recent engine: {engine_id}")
-        with database.create_scope():
-            repo = RecentEngineRepository(database.scoped_session())
-            recent_engine = repo.get_recent_engine_by_engine_id(engine_id)
-        if recent_engine is not None:  # reconnecting an existing engine
-            if recent_engine.run_id is not None:  # that was in an active run when disconnected
-                run_id = recent_engine.run_id
-                logger.info(f"Applying run_data {run_id=} from recent_engine")
-                if recent_engine.run_started is None:
-                    logger.warning("Recent engine had a run without run_started value. Using now as run_started")
-                    run_started = datetime.now(UTC)
-                else:
-                    run_started = recent_engine.run_started
-                engine_data.run_data = Mdl.RunData.empty(run_id=run_id, run_started=run_started)
-                engine_data.contributors = set(recent_engine.contributors)
-            else:
-                logger.info("Recent engine data has no active run")
-        else:
-            logger.info("No recent engine data found")
 
     def engine_connected(self, engine_id: str):
         logger.debug("engine_connected")
@@ -136,7 +170,7 @@ class FromEngine:
             if _run_id != msg.run_id:
                 logger.error(
                     "Run_id mismatch in run_stopped. " +
-                    f"engine {engine_id}, run_data run_id: {engine_data.run_data.run_id}, message run_id: {_run_id}")
+                    f"engine {engine_id}, run_data run_id: {engine_data.run_data.run_id}, message run_id: {msg.run_id}")
                 logger.warning(f"Saving existing run {_run_id}. No data is available for the other run")
                 try:
                     recent_run_repo.store_recent_run(engine_data, archive=msg.archive, archive_filename=msg.archive_filename)
@@ -573,9 +607,10 @@ class Aggregator:
         logger.info("Shutting down aggregator.")
         with database.create_scope():
             repo = RecentEngineRepository(database.scoped_session())
+            logger.info(f"Saving {len(self._engine_data_map)} recent engines")
             for engine_data in self._engine_data_map.values():
                 repo.store_recent_engine(engine_data)
-                logger.info(f"Storing {engine_data} as recent engine.")
+                logger.info(f"Saved recent engine '{engine_data.engine_id}'")
 
     def create_engine_id(self, register_engine_msg: EM.RegisterEngineMsg):
         """ Defines the generation of the engine_id that is uniquely assigned to each engine.

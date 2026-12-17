@@ -24,7 +24,10 @@ def format_process_values(process_values: list[RouterDto.ProcessValue]) -> str:
 
 class AggregatorConsoleApp(ConsoleAppRunner):
     def __init__(self, port: int, database: str | None = ":tmp:", logger: logging.Logger | None = None) -> None:
-        args = ["--port", str(port)]
+        args = [
+            "--port", str(port),
+            "--enable_test_channel", "1"
+        ]
 
         self._temp_database_filename: str | None = None
         if database == ":tmp:":
@@ -70,8 +73,10 @@ class AggregatorConsoleApp(ConsoleAppRunner):
             if fail_if_not_available:
                 raise
             return None
-        run_id = next((str(p.value) for p in process_values if p.name == SystemTagName.RUN_ID), None)
-        return run_id
+        pv_run_id = next((p for p in process_values if p.name == SystemTagName.RUN_ID), None)
+        if pv_run_id is None or pv_run_id.value is None:
+            return None
+        return str(pv_run_id.value)
 
     def get_run_id_or_fail(self, unit_id: str) -> str:
         process_values = self.get_process_values(unit_id, include_non_uod_tags=True)
@@ -131,12 +136,13 @@ class AggregatorConsoleApp(ConsoleAppRunner):
             raise ValueError(f"Call to aggregator `get_plot_log` failed with status code 404 (process unit '{unit_id}' probably not connected)")
         return RouterDto.PlotLog.model_validate(response.json())
 
-    def tick_times_from_plotlog(self, plot_log: RouterDto.PlotLog) -> set[float]:
-        tick_times = set()
-        for entry in plot_log.entries.values():
-            for value in entry.values:
-                tick_times.add(value.tick_time)
-        return tick_times
+
+def tick_times_from_plotlog(plot_log: RouterDto.PlotLog) -> set[float]:
+    tick_times = set()
+    for entry in plot_log.entries.values():
+        for value in entry.values:
+            tick_times.add(value.tick_time)
+    return tick_times
 
 
 def create_aggregator_runner(port: int, database: str | None = ":tmp:") -> AggregatorConsoleApp:

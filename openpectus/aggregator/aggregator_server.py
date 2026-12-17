@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import logging
 import os
@@ -18,6 +19,9 @@ from openpectus.aggregator.spa import SinglePageApplication
 from openpectus.aggregator.webpush_publisher import WebPushPublisher
 from openpectus.protocol.aggregator_dispatcher import AggregatorDispatcher
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
+
+
+logger = logging.getLogger(__name__)
 
 
 class AggregatorServer:
@@ -96,8 +100,35 @@ class AggregatorServer:
         database.configure_db(f"sqlite:///{self.db_path}")
         self.fastapi.add_middleware(database.DBSessionMiddleware)
 
-    def start(self):
-        uvicorn.run(self.fastapi, host=self.host, port=self.port, log_level=logging.WARNING)
+    def start(self) -> None:
+        """ Start Uvicorn server. Call and await stop() to stop the server gracefully ."""
+        config = uvicorn.Config(self.fastapi, host=self.host, port=self.port, log_level=logging.WARNING)
+        self.server = uvicorn.Server(config)
+        self.server_task = asyncio.create_task(self.server.serve())
+
+    def signal_stop(self):
+        logger.info("Server stop signaled")
+        if not self.server:
+            logger.error("Cannot signal stop, server not initialized")
+            return
+        # set flag for uvicorn server to start graceful shutdown
+        self.server.should_exit = True
+
+
+    async def stop(self):
+        logger.info("Server stop initiated")
+
+        if not self.server:
+            logger.error("Cannot stop, server not initialized")
+            return
+
+        # set flag for uvicorn server to start graceful shutdown
+        self.server.should_exit = True
+
+        # wait for graceful shutdown to complete
+        await self.server_task
+
+        logger.info("Server stop completed")
 
     @contextlib.asynccontextmanager
     async def lifespan(self, app):
@@ -106,3 +137,4 @@ class AggregatorServer:
         await self.dispatcher.shutdown()
         if self.shutdown_callback is not None:
             self.shutdown_callback()
+        logger.info("Server lifespan complete")

@@ -93,6 +93,7 @@ class EngineRunner(EventListener):
                 f'message_builder={self._message_builder}, loop={self._loop}, state="{self.state}")')
 
     def on_start(self, run_id: str):
+        assert self.run_id == run_id
         # super().on_start(run_id) # should not be necessary - emit_on_start should do it
         # if self._message_builder.engine._resumed_from_crash:
         #     logger.warning("Skip run_started message for resumed run")
@@ -159,7 +160,7 @@ class EngineRunner(EventListener):
         if self._crash_error is not None:
             raise self._crash_error
 
-    async def _connect_async(self):
+    async def _connect_async(self, reconnected: bool = False, run_id: str | None = None):
         if self.state == "Stopped":
             return
         elif self.state == "Started" or self.state == "Disconnected":
@@ -169,7 +170,7 @@ class EngineRunner(EventListener):
             logger.error(err_msg)
 
         try:
-            await self._dispatcher.connect_async()
+            await self._dispatcher.connect_async(reconnected, run_id)
 
             # Note: Consider adding a ping to verify connection.
             # resp = await self._dispatcher.post_async(EM.PingMsg())
@@ -246,7 +247,7 @@ class EngineRunner(EventListener):
                 pass
 
             elif self._state == "Started":
-                await self._connect_async()
+                await self._connect_async(reconnected=False, run_id=self.run_id)
 
             elif self._state == "Failed":
                 await self._disconnect_async()
@@ -255,7 +256,7 @@ class EngineRunner(EventListener):
                 wait_secs = random.uniform(0.5, MAX_RECONNECT_WAIT_SECONDS)
                 logger.debug(f"Waiting {wait_secs:0.1f} seconds before reconnecting")
                 await asyncio.sleep(wait_secs)
-                await self._connect_async()
+                await self._connect_async(reconnected=True, run_id=self.run_id)
 
             elif self._state == "Reconnecting":
                 await self._set_state("CatchingUp")
@@ -417,7 +418,7 @@ class EngineRunner(EventListener):
 
     async def steady_state_send_messages(self):
         logger.info("Started steady-state sending loop")
-        await self._post_async(self._message_builder.create_tag_updates_snapshot_msg())
+        await self._post_async(self._message_builder.create_tag_updates_snapshot_msg(self.run_id))
         while self._state_task and self._state_task.cancelling() == 0:
             messages = []
             try:
@@ -426,7 +427,7 @@ class EngineRunner(EventListener):
                     self._message_builder.create_method_state_msg(),
                     self._message_builder.create_error_log_msg(),
                     self._message_builder.create_tag_updates_msg(self.run_id),
-                    self._message_builder.create_queued_runlog_msg(), 
+                    self._message_builder.create_queued_runlog_msg(),
                 ]
                 if self.run_id is not None:
                     messages.append(self._message_builder.create_runlog_msg(self.run_id))
