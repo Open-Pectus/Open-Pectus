@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from argparse import ArgumentParser
@@ -7,12 +8,14 @@ from alembic.config import Config
 from openpectus import log_setup_colorlog
 from openpectus.aggregator.aggregator_server import AggregatorServer
 from openpectus import sentry, __version__, build_number
+from openpectus.test.util.console_test_channel import TestCommandListener
 
 
 def setup_logging() -> logging.Logger:
     log_setup_colorlog(root_loglevel=logging.INFO)
     logger = logging.getLogger("openpectus.aggregator.aggregator")
     logger.setLevel(logging.INFO)
+    logging.getLogger("openpectus.aggregator.aggregator_message_handlers").setLevel(logging.INFO)
     logging.getLogger("openpectus.protocol.aggregator_dispatcher").setLevel(logging.INFO)
     logging.getLogger("openpectus.aggregator.routers.webpush").setLevel(logging.DEBUG)
     logging.getLogger("pylsp_jsonrpc.endpoint").setLevel(logging.ERROR)  # Noisy library not contributing useful information
@@ -37,10 +40,12 @@ def get_arg_parser():
     parser.add_argument("-wpk", "--webpush_keys_path", required=False, default=AggregatorServer.default_webpush_keys_path,
                         help="Path to directory where VAPID key files for Webpush should be stored. " +
                              f"Default: {AggregatorServer.default_webpush_keys_path}")
+    parser.add_argument("-enable_test_channel", "--enable_test_channel", required=False, default=False, type=bool,
+                        help="Should only be set in integration tests")
     return parser
 
 
-def main():
+async def main_async():
     logger = setup_logging()
 
     args = get_arg_parser().parse_args()
@@ -65,15 +70,41 @@ def main():
     elif not os.path.exists(args.database):
         logger.info(f"The specified database file: '{args.database}' does not exist. A new database will be created")
     else:
-        logger.debug(f"Using existing database file  '{args.database}'")
+        logger.info(f"Using existing database file  '{args.database}'")
 
     alembic_config.set_main_option("sqlalchemy.url", f"sqlite:///{args.database}")
     command.upgrade(alembic_config, "head")
+    logger.info("Database migration complete")
 
     server = AggregatorServer(title, args.host, args.port, args.frontend_dist_dir, args.database, args.secret, args.webpush_keys_path)
 
-    # seart aggregator server
-    server.start()
+    if args.enable_test_channel:
+        _ = TestCommandListener({
+            "foo": lambda: logger.warning("test command foo"),
+            "stop": server.signal_stop
+        })
+
+    try:
+        server.start()
+        while True:
+            await asyncio.sleep(0.1)
+    except asyncio.CancelledError:
+        pass
+    except KeyboardInterrupt:
+        logger.info("User requested aggregator to stop")
+    except Exception:
+        logger.exception("Unhandled exception in main. Stopping.")
+    finally:
+        await server.stop()
+
+    logger.info("Aggregator stopped")
+    await asyncio.sleep(1)
+
+
+
+
+def main():
+    asyncio.run(main_async())
 
 
 if __name__ == "__main__":
