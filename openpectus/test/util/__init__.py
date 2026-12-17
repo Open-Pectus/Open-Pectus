@@ -5,7 +5,7 @@ from openpectus.test.util.console_app import ConsoleAppRunner, create_engine_arg
 from openpectus.test.util.aggregator_app import AggregatorConsoleApp, create_aggregator_runner
 
 
-def flaky_test_repeat(retries: int = 3):
+def flaky_test_retry(retries: int = 3):
     """Decorator that marks test as flaky and retries it.
 
     If applied, executes the test up to `retries` times, marking it as failed only if it fails each time.
@@ -47,5 +47,5 @@ def flaky_test_repeat(retries: int = 3):
 
 __all__ = [
     'ConsoleAppRunner', 'create_engine_runner', 'create_engine_arguments',
-    'AggregatorConsoleApp', 'create_aggregator_runner', 'flaky_test_repeat'
+    'AggregatorConsoleApp', 'create_aggregator_runner', 'flaky_test_retry'
 ]

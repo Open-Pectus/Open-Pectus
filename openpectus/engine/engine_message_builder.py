@@ -69,6 +69,8 @@ class EngineMessageBuilder():
             uod_author_email: str,
             uod_filename: str,
             location: str,
+            reconnected: bool,
+            run_id: str | None
             ) -> EM.RegisterEngineMsg:
 
         version = self.version_override or __version__
@@ -82,7 +84,9 @@ class EngineMessageBuilder():
             secret=self.secret,
             engine_version=version,
             computer_name=socket.gethostname(),
-            ignore_version_error=self.ignore_version_error
+            ignore_version_error=self.ignore_version_error,
+            reconnected=reconnected,
+            run_id=run_id
         )
 
     def create_uod_info(self) -> EM.UodInfoMsg:
@@ -113,9 +117,9 @@ class EngineMessageBuilder():
             pass
         return [tag for tag in tags.values()]
 
-    def create_tag_updates_snapshot_msg(self) -> EM.TagsUpdatedMsg:
+    def create_tag_updates_snapshot_msg(self, run_id: str | None) -> EM.TagsUpdatedMsg:
         tags = self.collect_tag_updates(snapshot=True)
-        return EM.TagsUpdatedMsg(tags=tags)
+        return EM.TagsUpdatedMsg(tags=tags, run_id=run_id)
 
     def create_tag_updates_msg(self, run_id: str | None) -> EM.TagsUpdatedMsg | None:
         tags = self.collect_tag_updates()

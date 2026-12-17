@@ -96,6 +96,10 @@ class DBModel(DeclarativeBase):
         "pk": "pk_%(table_name)s"
     })
 
+    def __str__(self) -> str:
+        properties = [f'{k}={getattr(self, k)}' for k in self.__annotations__.keys()]
+        return f'{self.__class__.__name__}({", ".join(properties)})'
+
 
 class RecentEngine(DBModel):
     __tablename__ = "RecentEngines"

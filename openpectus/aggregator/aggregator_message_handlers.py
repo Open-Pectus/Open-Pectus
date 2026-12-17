@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from openpectus.aggregator.exceptions import AggregatorInvalidRegistrationStateException
 import openpectus.aggregator.models as Mdl
 import openpectus.protocol.aggregator_messages as AM
 import openpectus.protocol.engine_messages as EM
@@ -54,7 +55,7 @@ class AggregatorMessageHandlers:
             # encourage the user to upgrade. Unless Engine has the ignore_version_errors flag set in RegisterEngineMsg
             # in which case we allow engine to continue.
             logger.warning(
-                f"""Version check failed for engine: {engine_id=}, version: {register_engine_msg.engine_version}
+                f"""Registration version check failed for engine: {engine_id=}, version: {register_engine_msg.engine_version}
 The engine may not be compatible with the current Aggregator, version {__version__}"""
             )
             if not register_engine_msg.ignore_version_error:
@@ -62,28 +63,40 @@ The engine may not be compatible with the current Aggregator, version {__version
                 return AM.RegisterEngineReplyMsg(
                     success=False, engine_id=engine_id, secret_match=True, version_match=version_match)
             else:
-                logger.warning(f"Engine {engine_id} requested to ignore the version check")
+                logger.warning(f"Engine {engine_id} requested to ignore the version check and is allowed access")
 
         # initialize client data
         if not self.aggregator.has_registered_engine_id(engine_id):
-            self.aggregator.from_engine.register_engine_data(
-                Mdl.EngineData(
-                    engine_id=engine_id,
-                    computer_name=register_engine_msg.computer_name,
-                    uod_name=register_engine_msg.uod_name,
-                    uod_author_name=register_engine_msg.uod_author_name,
-                    uod_author_email=register_engine_msg.uod_author_email,
-                    uod_filename=register_engine_msg.uod_filename,
-                    location=register_engine_msg.location,
-                    engine_version=register_engine_msg.engine_version,
+            try:
+                self.aggregator.from_engine.register_engine_data(
+                    Mdl.EngineData(
+                        engine_id=engine_id,
+                        computer_name=register_engine_msg.computer_name,
+                        uod_name=register_engine_msg.uod_name,
+                        uod_author_name=register_engine_msg.uod_author_name,
+                        uod_author_email=register_engine_msg.uod_author_email,
+                        uod_filename=register_engine_msg.uod_filename,
+                        location=register_engine_msg.location,
+                        engine_version=register_engine_msg.engine_version,
+                    ),
+                    register_engine_msg.reconnected,
+                    register_engine_msg.run_id
                 )
-            )
+            except AggregatorInvalidRegistrationStateException:
+                # TODO consider adding a  signal to engine that is should abort its run - thats
+                # better than just failing registration
+                return AM.RegisterEngineReplyMsg(success=False, engine_id=engine_id, secret_match=True, version_match=True)
 
-        logger.info(f"Registration of engine {engine_id} successful")
+        logger.info(f"Engine '{engine_id}' successfully registered")
         # Clear LSP analysis cache to ensure that any UOD changes will be applied
         # This fits better in aggregator, but it cannot be there because it would incur
         # a circular import.
         create_analysis_input.cache_clear()
+
+        # TODO if engine was reconnected with active run but aggregator did not know the run, consider reporting this to engine as
+        # a run failure. This should not occur but if it ever does (aggregator somehow did not manage to save recent_engine) aggregator
+        # won't be able to accept any data for the run, so engine might as well abort. This does however need new engine behavior to
+        # properly react to that - we have no run failure notion
         return AM.RegisterEngineReplyMsg(
             success=True,
             engine_id=engine_id,
@@ -133,7 +146,7 @@ The engine may not be compatible with the current Aggregator, version {__version
         logger.debug(f"Got run log from client: {str(msg)}")
         self.aggregator.from_engine.runlog_changed(msg.engine_id, msg.run_id, msg.runlog)
         return AM.SuccessMessage()
-    
+
     async def handle_QueuedRunLogMsg(self, msg: EM.QueuedRunLogMsg) -> AM.SuccessMessage | AM.ErrorMessage:
         validation_errors = self.validate_msg(msg)
         if validation_errors is not None:

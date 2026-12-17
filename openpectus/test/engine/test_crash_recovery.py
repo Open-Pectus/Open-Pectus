@@ -23,7 +23,7 @@ from openpectus.test.engine.utility_methods import (
 import openpectus.protocol.models as Mdl
 from openpectus.engine.configuration import demo_uod
 
-from openpectus.test.util import create_aggregator_runner, create_engine_runner, flaky_test_repeat
+from openpectus.test.util import create_aggregator_runner, create_engine_runner, flaky_test_retry
 from openpectus.test.util.aggregator_app import format_process_values, format_runlog
 
 
@@ -392,7 +392,7 @@ Mark: B
 @unittest.skip("Crash Recovery is currently diasbled, see #978")
 class TestCrashRecoveryIntegration(unittest.TestCase):
 
-    @flaky_test_repeat()
+    @flaky_test_retry()
     def test_crash_resume(self):
         delete_crash_files()
         port = 8730

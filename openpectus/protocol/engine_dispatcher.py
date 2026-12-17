@@ -134,7 +134,7 @@ class EngineDispatcher():
         auth_config = AuthConfig(**response.json())
         return auth_config.use_auth
 
-    async def connect_async(self):
+    async def connect_async(self, reconnected: bool, run_id: str | None):
         def logerror(retry_state: tenacity.RetryCallState):
             if retry_state and retry_state.outcome:
                 ex = retry_state.outcome.exception()
@@ -149,7 +149,7 @@ class EngineDispatcher():
 
         # invoke registration rest call that provides engine_id
         if self._engine_id is None:
-            self._engine_id = await self._register_for_engine_id_async()
+            self._engine_id = await self._register_for_engine_id_async(reconnected, run_id)
             if self._engine_id is None:
                 logger.error("Failed to register because Aggregator refused the registration.")
                 raise ProtocolNetworkException("Registration failed")
@@ -275,7 +275,7 @@ class EngineDispatcher():
             logger.warning(msg, exc_info=True)
             return M.ErrorMessage(message=msg)
 
-    async def _register_for_engine_id_async(self) -> str | None:
+    async def _register_for_engine_id_async(self, reconnected: bool, run_id: str | None) -> str | None:
         logger.info("Registering for engine id")
         register_engine_msg = self._message_builder.create_register_engine_msg(
             uod_name=self._uod_name,
@@ -283,6 +283,8 @@ class EngineDispatcher():
             uod_author_email=self._uod_author_email,
             uod_filename=self._uod_filename,
             location=self._location,
+            reconnected=reconnected,
+            run_id=run_id
         )
         register_response = await self.send_registration_msg_async(register_engine_msg)
         if not isinstance(register_response, AM.RegisterEngineReplyMsg):
@@ -294,7 +296,7 @@ class EngineDispatcher():
             # this is probably the most likely arguments to not cause issues:
             # --force-reinstall: Reinstall all packages even if they are already up-to-date
             logger.warning(f"""\
-Engine protocol version {__version__} does not match aggregator version {register_response.aggregator_build_number}.
+Engine protocol version '{__version__}' does not match aggregator version '{register_response.aggregator_build_number}'
 Please upgrade engine:
 
 pip install --force-reinstall openpectus=={register_response.aggregator_build_number}

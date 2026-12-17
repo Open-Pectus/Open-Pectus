@@ -13,7 +13,11 @@ class EngineMessage(Msg.MessageBase):
 
     @property
     def ident(self) -> str:
-        return f"seq: {self.sequence_number: >3}, type: {type(self).__name__}"
+        run_id = getattr(self, "run_id", "NA")
+        if run_id == "NA":
+            return f"seq: {self.sequence_number: >3}, type: {type(self).__name__}"
+        else:
+            return f"seq: {self.sequence_number: >3}, type: {type(self).__name__}, run_id: {run_id}"
 
     def __str__(self) -> str:
         return f'{self.__class__.__name__}(engine_id="{self.engine_id}", sequence_number={self.sequence_number})'
@@ -40,19 +44,17 @@ class RegisterEngineMsg(Msg.MessageBase):
     uod_filename: str
     location: str
     engine_version: str
+    reconnected: bool = False
+    run_id: str | None = None
     secret: str = ""
     # uod file hash, file change date
 
     sequence_number: int = -2
     ignore_version_error: bool = False
 
-    @property
-    def ident(self) -> str:
-        return f"seq: {self.sequence_number: >3}, type: {type(self).__name__}"
-
     def __str__(self) -> str:
         return (f'{self.__class__.__name__}(computer_name="{self.computer_name}", ' +
-                f'uod_name="{self.uod_name}", location="{self.location}")')
+                f'uod_name="{self.uod_name}", location="{self.location}", reconnected="{self.reconnected}", run_id="{self.run_id}")')
 
 
 class UodInfoMsg(EngineMessage):
@@ -73,6 +75,14 @@ class UodInfoMsg(EngineMessage):
 class TagsUpdatedMsg(EngineMessage):
     tags: list[Mdl.TagValue] = []
     run_id: str | None = None
+
+    @property
+    def ident(self) -> str:
+        sys_tag = next((t for t in self.tags if t.name == Mdl.SystemTagName.SYSTEM_STATE), None)
+        if sys_tag is not None:
+            return super().ident + f", sys_state: {sys_tag.value}"
+        else:
+            return super().ident
 
     def __str__(self) -> str:
         return (f'{self.__class__.__name__}(engine_id="{self.engine_id}", sequence_number={self.sequence_number}, ' +
