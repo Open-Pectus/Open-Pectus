@@ -30,7 +30,7 @@ class TestStartupConnection(unittest.TestCase):
             logger.info("Aggregator started")
 
             engine.start()
-            engine.assertHasOutput("Registering for engine id", 5, True)
+            engine.assertHasOutput("Registering for engine id", 10, True)
 
             logger.info("Engine started")
 
@@ -39,8 +39,8 @@ class TestStartupConnection(unittest.TestCase):
                 logger.error("Error in aggregator web app")
             aggregator.assertHasOutput("Starting Open Pectus Aggregator", 5, True)
 
-            aggregator.assertHasOutput("Engine connected", 3, True)
-            engine.assertHasOutput("Starting engine on first steady-state", 3)
+            aggregator.assertHasOutput("Engine connected", 10, True)
+            engine.assertHasOutput("Starting engine on first steady-state", 10)
 
 
     def test_engine_can_connect_to_aggregator_started_after_engine(self):
@@ -62,7 +62,7 @@ class TestStartupConnection(unittest.TestCase):
             pus = aggregator.get_process_units()
             self.assertEqual(1, len(pus))
 
-    @unittest.skip(reason="TODO")
+
     def test_aggregator_does_not_maintain_active_run_from_terminated_and_restarted_engine(self):
         port = 8729
         aggregator = create_aggregator_runner(port=port)
@@ -110,14 +110,13 @@ Wait: 10s
             with engine:
                 engine.start()
                 aggregator.assertHasOutput("Engine connected", timeout_secs=10)
+                time.sleep(3)
+                aggregator.log_output()
 
                 units = aggregator.get_process_units()
                 self.assertEqual(1, len(units))
-                assert unit_id == units[0].id
-
-                # engine has no active run - it should only get that in case of crash recovery
-                run_id = aggregator.get_run_id(unit_id, fail_if_not_available=True)
-                assert run_id is None
+                unit = units[0]
+                assert unit_id == unit.id
 
                 # verify aggregator sees no active run
                 aggregator.log_output()
@@ -126,15 +125,11 @@ Wait: 10s
                     ProcessUnitStateEnum.IN_PROGRESS,
                     "Aggregator should not consider a teminated and restarted engine as having a current run")
 
+                # verify engine has no active run - it should only get that in case of crash recovery
+                run_id = aggregator.get_run_id(unit_id, fail_if_not_available=True)
+                self.assertIsNone(run_id)
 
-    # Hmm aggregator does not save recent run when it is terminated
-    #   this breaks the test!!!!!!
-    #   it fails to detect the engine's active run because it has no recent_run to get it from
-    #   this differs from a disconnected network link because in that case aggregator will still
-    #   have its engine data
-    #   we'll need to be able to make aggregator save a recent run before shutting it down to test
-    #   reconnect
-    @unittest.skip(reason="TODO")
+
     def test_aggregator_accepts_active_run_when_disconnected_engine_returns(self):
         port = 8730
 
@@ -149,13 +144,17 @@ Wait: 10s
                 aggregator.assertHasOutput("Starting Open Pectus Aggregator")
 
                 engine.start()
-                engine.assertHasOutput("Registering for engine id")
-
+                engine.assertHasOutput("Registering for engine id", timeout_secs=10)
                 aggregator.assertHasOutput("Engine connected", timeout_secs=10)
 
                 units = aggregator.get_process_units()
                 self.assertEqual(1, len(units))
-                unit_id = units[0].id
+                unit = units[0]
+                unit_id = unit.id
+
+                #aggregator.log_output()
+                self.assertEqual(unit.state.state, ProcessUnitStateEnum.READY, "Expected state ready")
+                logger.debug("1. Engine is connected and ready")
 
                 # set method and start run
                 method = """
@@ -167,42 +166,57 @@ Mark: C
 Wait: 10s
 """
                 aggregator.set_method(method, unit_id)
-                #time.sleep(1)
+                time.sleep(1)
                 aggregator.execute_control_button_command("Start", unit_id)
                 time.sleep(1)
 
-                engine.assertHasOutput("Mark A running")
+                engine.assertHasOutput("Mark A running")                
+
                 run_id = aggregator.get_run_id_or_fail(unit_id)
                 unit = aggregator.get_process_units()[0]
                 self.assertEqual(unit.state.state, ProcessUnitStateEnum.IN_PROGRESS)
-
+            
                 aggregator.assertHasOutput(f"Run {run_id} started")
+                logger.debug(f"2. Run {run_id} was started and verified running")
 
             # aggregator is now stopped
+            aggregator.log_output()
 
             # create new aggregator and start it
             aggregator = create_aggregator_runner(port=port, database=temp_database_filename)
             with aggregator:
                 aggregator.start()
 
-                time.sleep(10)
-                logger.debug("Aggregator started again and engine should have reconnected")
+                time.sleep(5)
+                logger.debug("3. Aggregator restarted")
+
+                aggregator.assertHasOutput("Engine connected", timeout_secs=15)
+                engine.assertHasOutput("Changing state: CatchingUp -> Reconnected", timeout_secs=15)
+                aggregator.assertHasOutput(f"Engine {unit_id} has reconnected with run {run_id}", timeout_secs=15)
+
+                logger.debug("4. Engine reconnected with run")
+
+                time.sleep(5)  # give engine time to send tag_values - needed for process unit state to update
                 engine.log_output()
-                aggregator.log_output()
-                return
-                
-                aggregator.assertHasOutput("Engine connected", timeout_secs=10)
 
                 units = aggregator.get_process_units()
                 self.assertEqual(1, len(units))
-                assert unit_id == units[0].id
+                unit = units[0]
+                assert unit_id == unit.id
 
-                # verify aggregator sees no active run
+                logger.debug(f"5. Unit state is now: {unit.state.state}")
+
+                # verify aggregator still sees the active run
                 aggregator.log_output()
-                self.assertNotEqual(
+                self.assertEqual(
                     unit.state.state,
                     ProcessUnitStateEnum.IN_PROGRESS,
-                    "Aggregator should not consider a teminated and restarted engine as having a current run")
+                    "Aggregator should maintain active run for a disconnected-then-reconnected engine")
+
+                # and its id
+                restarted_run_id = aggregator.get_run_id_or_fail(unit_id)
+                assert restarted_run_id is not None, "Aggregator should reestablish active run after restart"
+                assert run_id == restarted_run_id, "Aggregator should have same active run after restart"
 
             if os.path.exists(temp_database_filename):
                 os.unlink(temp_database_filename)

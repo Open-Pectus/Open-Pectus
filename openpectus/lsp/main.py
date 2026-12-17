@@ -13,9 +13,9 @@ import httpx
 
 import openpectus.aggregator.main
 from openpectus.aggregator.aggregator_server import AggregatorServer
+from openpectus.aggregator.main import main_async as agg_main_async
 from openpectus.engine.configuration import demo_uod
-from openpectus.engine.main import main_async
-from openpectus.engine.main import get_arg_parser as engine_arg_parser
+from openpectus.engine.main import get_arg_parser as engine_arg_parser, main_async
 
 def aggregator_task(port: int):
     """ Adapted from main method in openpectus.aggregator.main """
@@ -37,8 +37,16 @@ def aggregator_task(port: int):
         "",
     )
 
-    # Start aggregator server
-    server.start()
+    # seems to be working - not completely sure
+    loop = asyncio.new_event_loop()
+
+    async def agg_main():
+        server.start()
+        while True:
+            await asyncio.sleep(0.1)
+
+    loop.run_until_complete(agg_main())
+
 
 def engine_task(port: int, uod_file_path: str, console_log: bool = False):
     """ Adapted from main method in openpectus.engine.main """

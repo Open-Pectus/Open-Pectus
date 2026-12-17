@@ -122,7 +122,7 @@ class ProtocolIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
         await self.ctx.engine_dispatcher.disconnect_async()
         await self.ctx.engine_runner.shutdown()
 
-    async def register(self) -> str:
+    async def register(self, reconnected: bool = False, active_run_id: str | None = None) -> str:
         assert self.ctx is not None
 
         register_message = self.ctx.engine_message_builder.create_register_engine_msg(
@@ -130,7 +130,9 @@ class ProtocolIntegrationTestCase(unittest.IsolatedAsyncioTestCase):
             uod_author_name="uod-author-name",
             uod_author_email="uod-author-email",
             uod_filename="uod-filename",
-            location="test_location"
+            location="test_location",
+            reconnected=reconnected,
+            run_id=active_run_id
         )
 
         register_response = await self.ctx.engine_dispatcher.send_registration_msg_async(register_message)
@@ -239,6 +241,9 @@ class ProtocolIntegrationTest(ProtocolIntegrationTestCase):
         self.assertEqual(self.ctx.engine_runner.state, "Failed")
         self.assertTrue(self.ctx.engine_runner._get_buffer_size() > 0)
 
+    # TODO test with reconnect=True and active_run_ir matching existing run
+    # TODO confirm that reconnect can only occur with active_run_id not-None
+    #   TODO add check for that in aggregator registration handling
 
 class AggregatorErrorTest(ProtocolIntegrationTestCase):
     async def test_can_get_engine_data_for_registered_engine(self):
@@ -318,10 +323,10 @@ class EngineTestDispatcher(EngineDispatcher):
         self.aggregator_dispatcher: AggregatorTestDispatcher
         self.network_failing = False
 
-    async def connect_async(self):
+    async def connect_async(self, reconnected: bool = False, run_id: str | None = None):
         if self._engine_id is None:
             logger.info("Registering for engine_id")
-            self._engine_id = await self._register_for_engine_id_async()
+            self._engine_id = await self._register_for_engine_id_async(reconnected, run_id)
             if self._engine_id is None:
                 logger.error("Failed to register. Aggregator refused registration.")
                 raise ValueError("Failed to register. Aggregator refused registration.")

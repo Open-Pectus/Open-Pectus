@@ -226,7 +226,12 @@ See `SQLAlchemy documentation`_ for what autogenerate will and will not detect.
 You can then test your migration with :console:`alembic upgrade head` and :console:`alembic downgrade -1`.  
 :console:`alembic upgrade head` is automatically run when aggregator starts, in :console:`openpectus/aggregator/main.py` :console:`main()` function.
 
-Currently, automatic tests touching the database do not use the migration scripts, so you can't trust those to verify the migrations.
+Currently, automatic tests can't be trusted to verify the migrations.
+
+:console:`test_no_missing_migration` only checks that the migrations produce the same schema as the current models, not that existing data is migrated correctly or that downgrades work.
+
+Autogenerate can't see changes to the shape of JSON or Enum column contents, so :console:`test_no_unmigrated_json_column_changes` guards against them.
+If it fails, add any needed data migration, then copy the :console:`json_schema_hash` from the failure message into the latest revision.
 
 SQLite has some severe limitations on what schema changes it supports. e.g. `it doesn't support altering a column besides renaming it`_. 
 To alter e.g. a column type, you will need to create a new table, copy the data over, and then drop the old one.
