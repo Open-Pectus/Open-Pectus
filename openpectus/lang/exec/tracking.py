@@ -285,7 +285,7 @@ class Tracking():
         if self.silently_skip(node):
             return
 
-        if state in [RuntimeRecordStateEnum.Started, RuntimeRecordStateEnum.Completed, RuntimeRecordStateEnum.Failed]:
+        if state in [RuntimeRecordStateEnum.Started, RuntimeRecordStateEnum.Completed, RuntimeRecordStateEnum.Failed, RuntimeRecordStateEnum.Cancelled]:
             state_values = self.tags
         else:
             state_values = None
